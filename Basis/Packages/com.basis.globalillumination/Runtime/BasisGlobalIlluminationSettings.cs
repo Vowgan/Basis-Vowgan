@@ -20,14 +20,20 @@ public enum BasisGlobalIlluminationMode
 public enum BasisGlobalIlluminationDiffuseMode
 {
     RadianceCascades,
-    RayTraced
+    RayTraced,
+    PathTracedExternal,
+    PathTracedBaked
 }
 
 public enum BasisGlobalIlluminationResolution
 {
     Full = 1,
     Half = 2,
-    Quarter = 4
+    Third = 3,
+    Quarter = 4,
+    Percent67 = 67,
+    Percent75 = 75,
+    Percent85 = 85
 }
 
 public enum BasisGlobalIlluminationNormalSource
@@ -159,7 +165,7 @@ public sealed partial class BasisGlobalIlluminationSettings
     public float emitterIntensity = 1f;
     public bool emitterOcclusion = true;
 
-    public float bounceFeedback = 0.6f;
+    public float bounceFeedback = 1f;
     public bool cascadeOverride = false;
     public int cascadeCount = 6;
     public int cascadeSpacing = 2;
@@ -200,7 +206,7 @@ public sealed partial class BasisGlobalIlluminationSettings
     /// for it whatever this is set to. Applied at composite time in both modes; the gather still reads
     /// lightmapped surfaces as light sources either way.
     /// </summary>
-    public float lightmappedReceive = 0.25f;
+    public float lightmappedReceive = 1f;
 
     /// <summary>
     /// How much of an emissive surface's brightness is allowed into the bounce, split by what the surface
@@ -229,6 +235,8 @@ public sealed partial class BasisGlobalIlluminationSettings
     public bool rayTracedShadowCastersOnly = false;
     public float rayTracedRescanInterval = 2f;
     public float rayTracedNormalBias = 0.02f;
+    public bool externalSameFrame = false;
+    public bool externalProbes = false;
     /// <summary>
     /// Added to the ray origin offset per metre of view distance. The position a ray starts from is
     /// reconstructed from a half precision depth buffer, so its error grows with distance; without this a
@@ -273,15 +281,11 @@ public sealed partial class BasisGlobalIlluminationSettings
     /// view-projection alone. The matrix carries the CAMERA's motion and nothing else, so it is only
     /// correct where the world stood still.
     ///
-    /// ⚠️ OFF BY DEFAULT BECAUSE IT IS UNVERIFIED. URP advances the previous-frame matrix that feeds the
-    /// motion vector pass once per ENGINE frame, and an EditMode test drives the camera with
-    /// Camera.Render() in a loop, which never advances that counter - measured 2026-08-27:
-    /// `Time.frameCount` moved by zero across a twelve frame run, and in a scene where nothing moved the
-    /// motion texture still read about 1.5 pixels where every vector had to be exactly zero. So every
-    /// number the render harness produces about this setting measures that broken input, not the
-    /// reprojection. What would settle it: play mode, or a headset, with a person walking across the view.
+    /// An EditMode Camera.Render() loop never advances the engine's motion vector frame index, so the
+    /// render harness switches this off; a test that needs real vectors has to repaint a scene view
+    /// between renders with the camera armed for DepthTextureMode.MotionVectors.
     /// </summary>
-    public bool motionVectors = false;
+    public bool motionVectors = true;
     public float depthRejection = 0.1f;
 
     /// <summary>
@@ -492,13 +496,28 @@ public sealed partial class BasisGlobalIlluminationSettings
         }
     }
 
-    public int ResolvedResolutionDivisor()
+    public int ResolvedResolutionDivisor() => ResolutionDivisor(resolution);
+
+    public static int ResolutionDivisor(BasisGlobalIlluminationResolution value)
     {
-        int divisor = (int)resolution;
-        return divisor < 1 ? 1 : divisor;
+        int raw = (int)value;
+        if (raw > 4) { return raw >= 75 ? 1 : 2; }
+        return raw < 1 ? 1 : raw;
     }
 
+    public static Vector2Int TracedSize(BasisGlobalIlluminationResolution value, bool fractional, int width, int height)
+    {
+        int raw = (int)value;
+        if (fractional && raw > 4) { float scale = raw / 100f; return new Vector2Int(Mathf.Max(1, Mathf.RoundToInt(width * scale)), Mathf.Max(1, Mathf.RoundToInt(height * scale))); }
+        int divisor = ResolutionDivisor(value);
+        return new Vector2Int(Mathf.Max(1, width / divisor), Mathf.Max(1, height / divisor));
+    }
+
+    public Vector2Int ResolvedTracedSize(int width, int height) => TracedSize(resolution, IsExternal(), width, height);
+
     public bool IsRayTraced() => mode == BasisGlobalIlluminationDiffuseMode.RayTraced;
+    public bool IsExternal() => mode == BasisGlobalIlluminationDiffuseMode.PathTracedExternal || mode == BasisGlobalIlluminationDiffuseMode.PathTracedBaked;
+    public bool IsExternalBaked() => mode == BasisGlobalIlluminationDiffuseMode.PathTracedBaked;
     public bool IsSpecularRayTraced() => specularMode == BasisGlobalIlluminationMode.RayTraced;
     public bool UsesRayTracer() => (DiffuseActive() && IsRayTraced()) || (SpecularActive() && IsSpecularRayTraced());
 

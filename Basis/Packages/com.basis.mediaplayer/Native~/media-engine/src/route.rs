@@ -308,11 +308,71 @@ fn route_video_decoder(
     })
 }
 
+/// macOS: H.264 and HEVC on VideoToolbox, hardware where the Mac has it
+/// and Apple's software decoder otherwise (a reported fallback, under the
+/// software cap). AV1 is rav1d. VP9 and VP8 have no route.
+#[cfg(target_os = "macos")]
+fn route_video_decoder(
+    codec: media_demux::VideoCodec,
+    coded_width: u32,
+    coded_height: u32,
+    live: bool,
+    preference: DecodePreference,
+    _codec_private: &[u8],
+) -> Result<VideoRoute, media_decode::DecodeError> {
+    use decode_sw::SwAv1Decoder;
+    use decode_vt::{VtAcceleration, VtCodec, VtVideoDecoder, hardware_decode_supported};
+    use media_demux::VideoCodec;
+    let vt = match codec {
+        VideoCodec::H264 => VtCodec::H264,
+        VideoCodec::H265 => VtCodec::H265,
+        VideoCodec::Av1 if preference != DecodePreference::HardwareOnly => {
+            software_cap_check(coded_width, coded_height)?;
+            return Ok(VideoRoute {
+                decoder: Box::new(SwAv1Decoder::new(SOFTWARE_CAP_WIDTH * SOFTWARE_CAP_HEIGHT)?),
+                label: "rav1d",
+                fallback: None,
+                decode_device: None,
+            });
+        }
+        VideoCodec::Av1 => {
+            return Err(media_decode::DecodeError(
+                "hardware-only decode preference: no hardware AV1 route on this platform".into(),
+            ));
+        }
+        VideoCodec::Vp9 | VideoCodec::Vp8 => {
+            return Err(media_decode::DecodeError(
+                "no VP9/VP8 decode path (platform ceiling)".into(),
+            ));
+        }
+    };
+    let hardware = hardware_decode_supported(vt);
+    let acceleration = match preference {
+        DecodePreference::HardwareOnly => VtAcceleration::Require,
+        DecodePreference::SoftwareOnly => VtAcceleration::Software,
+        _ if hardware => VtAcceleration::Prefer,
+        _ => VtAcceleration::Software,
+    };
+    if acceleration == VtAcceleration::Software {
+        software_cap_check(coded_width, coded_height)?;
+    }
+    let decoder = VtVideoDecoder::new(vt, acceleration, live)?;
+    let fallback = (preference == DecodePreference::HardwareWithFallback && !hardware).then(|| {
+        format!("hardware decode unavailable (no VideoToolbox hardware {codec:?} decoder)")
+    });
+    Ok(VideoRoute {
+        label: decoder.label(),
+        decoder: Box::new(decoder),
+        fallback,
+        decode_device: None,
+    })
+}
+
 /// Headless platforms (Linux and anything else without a platform decoder
 /// adapter): only AV1 on rav1d routes. Patented codecs are never bundled,
 /// so H.264/H.265/VP9/VP8 are typed refusals. The hardware-only preference
 /// has no route.
-#[cfg(not(any(windows, target_os = "android")))]
+#[cfg(not(any(windows, target_os = "android", target_os = "macos")))]
 fn route_video_decoder(
     codec: media_demux::VideoCodec,
     coded_width: u32,
@@ -338,11 +398,31 @@ fn route_video_decoder(
                 decode_device: None,
             })
         }
+        #[cfg(target_os = "linux")]
+        VideoCodec::H264 | VideoCodec::H265 | VideoCodec::Vp9 | VideoCodec::Vp8 => {
+            use decode_ffmpeg::{FfCodec, FfVideoDecoder};
+            software_cap_check(coded_width, coded_height)?;
+            let codec = match codec {
+                VideoCodec::H264 => FfCodec::H264,
+                VideoCodec::H265 => FfCodec::H265,
+                VideoCodec::Vp9 => FfCodec::Vp9,
+                _ => FfCodec::Vp8,
+            };
+            let decoder = FfVideoDecoder::new(codec, _live)?;
+            Ok(VideoRoute {
+                label: decoder.label(),
+                decoder: Box::new(decoder),
+                fallback: None,
+                decode_device: None,
+            })
+        }
+        #[cfg(not(target_os = "linux"))]
         VideoCodec::H264 | VideoCodec::H265 => Err(media_decode::DecodeError(
-            "no platform decode path on this platform yet (VAAPI adapter pending)".into(),
+            "no platform decode path on this platform yet".into(),
         )),
+        #[cfg(not(target_os = "linux"))]
         VideoCodec::Vp9 | VideoCodec::Vp8 => Err(media_decode::DecodeError(
-            "no VP9/VP8 decode path (platform ceiling; VAAPI adapter pending)".into(),
+            "no VP9/VP8 decode path (platform ceiling)".into(),
         )),
     }
 }
@@ -355,7 +435,7 @@ pub fn open_audio_decoder(
     codec_private: &[u8],
 ) -> Result<Box<dyn AudioDecoder>, media_decode::DecodeError> {
     use decode_mf::{AacDecoder, Mp3Decoder};
-    use decode_sw::{FlacDecoder, OpusDecoder, PcmDecoder};
+    use decode_sw::{AlacDecoder, FlacDecoder, OpusDecoder, PcmDecoder, VorbisDecoder};
     use media_demux::AudioCodec;
     Ok(match codec {
         AudioCodec::Aac => Box::new(AacDecoder::new(sample_rate, channels, codec_private)?),
@@ -363,12 +443,14 @@ pub fn open_audio_decoder(
         AudioCodec::Flac => Box::new(FlacDecoder::new(codec_private)?),
         AudioCodec::Opus => Box::new(OpusDecoder::new(codec_private)?),
         AudioCodec::Pcm => Box::new(PcmDecoder::new(sample_rate, channels, codec_private)?),
+        AudioCodec::Vorbis => Box::new(VorbisDecoder::new(codec_private)?),
+        AudioCodec::Alac => Box::new(AlacDecoder::new(codec_private)?),
     })
 }
 
 /// Android: AAC and MP3 decode on the platform, since patented codecs are
-/// never bundled. FLAC, Opus and PCM use the in-process decoders for the
-/// same behaviour on every platform.
+/// never bundled. FLAC, Opus, Vorbis, ALAC and PCM use the in-process
+/// decoders for the same behaviour on every platform.
 #[cfg(target_os = "android")]
 pub fn open_audio_decoder(
     codec: media_demux::AudioCodec,
@@ -377,7 +459,7 @@ pub fn open_audio_decoder(
     codec_private: &[u8],
 ) -> Result<Box<dyn AudioDecoder>, media_decode::DecodeError> {
     use decode_mediacodec::{AudioMime, McAudioDecoder};
-    use decode_sw::{FlacDecoder, OpusDecoder, PcmDecoder};
+    use decode_sw::{AlacDecoder, FlacDecoder, OpusDecoder, PcmDecoder, VorbisDecoder};
     use media_demux::AudioCodec;
     Ok(match codec {
         AudioCodec::Aac => Box::new(McAudioDecoder::new(
@@ -395,29 +477,82 @@ pub fn open_audio_decoder(
         AudioCodec::Flac => Box::new(FlacDecoder::new(codec_private)?),
         AudioCodec::Opus => Box::new(OpusDecoder::new(codec_private)?),
         AudioCodec::Pcm => Box::new(PcmDecoder::new(sample_rate, channels, codec_private)?),
+        AudioCodec::Vorbis => Box::new(VorbisDecoder::new(codec_private)?),
+        AudioCodec::Alac => Box::new(AlacDecoder::new(codec_private)?),
     })
 }
 
-/// Headless platforms: FLAC, Opus and PCM use the in-process decoders. AAC
-/// and MP3 have no platform decoder here and are typed refusals.
-#[cfg(not(any(windows, target_os = "android")))]
+/// macOS: AAC and MP3 on AudioToolbox; FLAC, Opus, Vorbis, ALAC and PCM
+/// in process.
+#[cfg(target_os = "macos")]
 pub fn open_audio_decoder(
     codec: media_demux::AudioCodec,
     sample_rate: u32,
     channels: u32,
     codec_private: &[u8],
 ) -> Result<Box<dyn AudioDecoder>, media_decode::DecodeError> {
-    use decode_sw::{FlacDecoder, OpusDecoder, PcmDecoder};
+    use decode_sw::{AlacDecoder, FlacDecoder, OpusDecoder, PcmDecoder, VorbisDecoder};
+    use decode_vt::{AtAudioDecoder, AtCodec};
+    use media_demux::AudioCodec;
+    Ok(match codec {
+        AudioCodec::Aac => Box::new(AtAudioDecoder::new(
+            AtCodec::Aac,
+            sample_rate,
+            channels,
+            codec_private,
+        )?),
+        AudioCodec::Mp3 => Box::new(AtAudioDecoder::new(
+            AtCodec::Mp3,
+            sample_rate,
+            channels,
+            &[],
+        )?),
+        AudioCodec::Flac => Box::new(FlacDecoder::new(codec_private)?),
+        AudioCodec::Opus => Box::new(OpusDecoder::new(codec_private)?),
+        AudioCodec::Pcm => Box::new(PcmDecoder::new(sample_rate, channels, codec_private)?),
+        AudioCodec::Vorbis => Box::new(VorbisDecoder::new(codec_private)?),
+        AudioCodec::Alac => Box::new(AlacDecoder::new(codec_private)?),
+    })
+}
+
+/// Headless platforms: FLAC, Opus, Vorbis, ALAC and PCM use the in-process
+/// decoders. AAC and MP3 have no platform decoder here and are typed
+/// refusals.
+#[cfg(not(any(windows, target_os = "android", target_os = "macos")))]
+pub fn open_audio_decoder(
+    codec: media_demux::AudioCodec,
+    sample_rate: u32,
+    channels: u32,
+    codec_private: &[u8],
+) -> Result<Box<dyn AudioDecoder>, media_decode::DecodeError> {
+    use decode_sw::{AlacDecoder, FlacDecoder, OpusDecoder, PcmDecoder, VorbisDecoder};
     use media_demux::AudioCodec;
     Ok(match codec {
         AudioCodec::Flac => Box::new(FlacDecoder::new(codec_private)?),
         AudioCodec::Opus => Box::new(OpusDecoder::new(codec_private)?),
+        #[cfg(target_os = "linux")]
+        AudioCodec::Aac => Box::new(decode_ffmpeg::FfAudioDecoder::new(
+            decode_ffmpeg::FfCodec::Aac,
+            sample_rate,
+            channels,
+            codec_private,
+        )?),
+        #[cfg(target_os = "linux")]
+        AudioCodec::Mp3 => Box::new(decode_ffmpeg::FfAudioDecoder::new(
+            decode_ffmpeg::FfCodec::Mp3,
+            sample_rate,
+            channels,
+            &[],
+        )?),
+        #[cfg(not(target_os = "linux"))]
         AudioCodec::Aac | AudioCodec::Mp3 => {
             return Err(media_decode::DecodeError(
                 "no AAC/MP3 decode path on this platform (platform decoders only)".into(),
             ));
         }
         AudioCodec::Pcm => Box::new(PcmDecoder::new(sample_rate, channels, codec_private)?),
+        AudioCodec::Vorbis => Box::new(VorbisDecoder::new(codec_private)?),
+        AudioCodec::Alac => Box::new(AlacDecoder::new(codec_private)?),
     })
 }
 

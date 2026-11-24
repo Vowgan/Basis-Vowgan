@@ -14,7 +14,8 @@ using UnityEngine.Rendering.Universal;
 [AutoStaticsCleanup]
 public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
 {
-    public const int PassTemporal = 0, PassBlur = 1, PassComposite = 2, PassDebug = 3, PassCopyColor = 4, PassCompositeSurface = 15, PassSurfaceDepth = 16;
+    public static Vector2Int LastSourceSize;
+    public const int PassTemporal = 0, PassBlur = 1, PassComposite = 2, PassDebug = 3, PassCopyColor = 4, PassCompositeSurface = 15, PassSurfaceDepth = 16, PassCompositeUnknownSurface = 17, PassUpscale = 18;
     public const int PassSpecularUpsample = 5;
     public const int PassCoarseSeed = 6, PassCoarseReduce = 7;
     public const int PassLightmapMask = 8;
@@ -42,7 +43,15 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
     public const float RayTemporalResponseScale = 0.35f;
 
     public static int FrameOffset;
-    private enum Stage { CopyColor, Trace, Temporal, Blur, Composite, RayPrepass, RayResolve, Coarse, LightmapMask, Cascade, Surface }
+    private enum Stage { CopyColor, Trace, Temporal, Blur, Composite, RayPrepass, RayResolve, Coarse, LightmapMask, Cascade, Surface, Upscale }
+    public static bool TemporalUpsample = true;
+    public static bool MirrorFootprint = true;
+
+    private static Vector2 UpsampleJitter(int index, int divisor)
+    {
+        int count = divisor * divisor, step = divisor == 2 ? 3 : divisor == 3 ? 4 : 7, cell = (int)((long)index * step % count);
+        return new Vector2((cell % divisor + 0.5f) / divisor - 0.5f, (cell / divisor + 0.5f) / divisor - 0.5f);
+    }
 
     private sealed class PassData
     {
@@ -54,7 +63,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         public bool historyValid, statsValid;
         public Matrix4x4[] previousViewProjection;
         public Vector4[] constants;
-        public Vector4 tint, tracedTexelSize, sourceTexelSize;
+        public Vector4 tint, tracedTexelSize, sourceTexelSize, upsampleParams;
         public Vector4 sky, skyDecode;
         public int debugView, emitterCount;
         public Vector4[] emitterSpheres, emitterRadiance;
@@ -65,12 +74,15 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         public bool coarseValid;
         public TextureHandle tracedDepth;
         public bool tracedDepthValid;
+        public TextureHandle tracedNormal;
+        public bool tracedNormalValid;
         public TextureHandle lightmapMask;
         public bool lightmapMaskValid;
         public Vector4 lightmapParams;
         public RendererListHandle lightmapRenderers;
         public TextureHandle surface;
         public bool surfaceValid;
+        public bool sharedConstants;
         public float skipEye;
         public RendererListHandle surfaceBatched;
         public bool surfaceBatchedValid;
@@ -88,7 +100,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         public TextureHandle rcColor1, rcColor2, rcColor3, rcDepth1, rcDepth2, rcDepth3, rcSourceColor, rcSourceDepth;
         public TextureHandle rcProbes, rcUpperProbes, rcUpper, rcSh0, rcSh1, rcSh2, rcSh3;
         public Vector4 rcCascade, rcInterval, rcGrid, rcJitter;
-        public Vector4[] rcRotations;
+        public float rcSpin;
         public float rcPhase;
         public readonly Vector4[] rcLevels = new Vector4[CascadeLevels];
     }
@@ -100,6 +112,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         public Texture skyCube;
         public Vector4 reference, size, trace, bias, options, sky, skyDecode, specularParams;
         public int rayCount, bounces, lightCount, lightSamples, viewCount, frameIndex;
+        public Vector4 gazeFocal, gazeBands, gazeEffects;
         // Which halves of the structure this trace may hit. The structure can hold more than this effect
         // asked for - it is shared with ambient occlusion, which answers the same question differently -
         // so the ray narrows it rather than the contents.
@@ -126,6 +139,8 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
     private static readonly int idSeedConservative = Shader.PropertyToID("_BasisGIDepthSeedConservative");
     private static readonly int idStats = Shader.PropertyToID("_BasisGIStats");
     private static readonly int idStatsValid = Shader.PropertyToID("_BasisGIStatsValid");
+    private static readonly int idTracedNormal = Shader.PropertyToID("_BasisGITracedNormal");
+    private static readonly int idTracedNormalValid = Shader.PropertyToID("_BasisGITracedNormalValid");
     private static readonly int idNormals = Shader.PropertyToID("_BasisGINormals");
     private static readonly int idSurface = Shader.PropertyToID("_BasisGISurface");
     private static readonly int idSurfaceValid = Shader.PropertyToID("_BasisGISurfaceValid");
@@ -145,9 +160,9 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
     private static readonly int idParams0 = Shader.PropertyToID("_BasisGIParams0");
     private static readonly int idParams1 = Shader.PropertyToID("_BasisGIParams1");
     private static readonly int idParams2 = Shader.PropertyToID("_BasisGIParams2");
-    private static readonly int idParams3 = Shader.PropertyToID("_BasisGIParams3");
-    private static readonly int idTint = Shader.PropertyToID("_BasisGITint");
+    private static readonly int idParams3 = Shader.PropertyToID("_BasisGIParams3");    private static readonly int idTint = Shader.PropertyToID("_BasisGITint");
     private static readonly int idTracedTexelSize = Shader.PropertyToID("_BasisGITracedTexelSize");
+    private static readonly int idUpsampleParams = Shader.PropertyToID("_BasisGIUpsampleParams");
     private static readonly int idSourceTexelSize = Shader.PropertyToID("_BasisGISourceTexelSize");
     private static readonly int idSkyCube = Shader.PropertyToID("_BasisGISkyCube");
     private static readonly int idSky = Shader.PropertyToID("_BasisGISky");
@@ -179,6 +194,9 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
     private static readonly int idRtBias = Shader.PropertyToID("_BasisGIRtBias");
     private static readonly int idRtOptions = Shader.PropertyToID("_BasisGIRtOptions");
     private static readonly int idRtRayCount = Shader.PropertyToID("_BasisGIRtRayCount");
+    private static readonly int idGazeFocal = Shader.PropertyToID("_BasisGazeFocal");
+    private static readonly int idGazeBands = Shader.PropertyToID("_BasisGazeBands");
+    private static readonly int idGazeEffects = Shader.PropertyToID("_BasisGazeEffects");
     private static readonly int idRtBounces = Shader.PropertyToID("_BasisGIRtBounces");
     private static readonly int idRtLightCount = Shader.PropertyToID("_BasisGIRtLightCount");
     private static readonly int idRtLightSamples = Shader.PropertyToID("_BasisGIRtLightSamples");
@@ -200,10 +218,11 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
     [NoAutoStaticsCleanup] private static readonly ProfilingSampler samplerTemporal = new ProfilingSampler("Basis GI Temporal");
     [NoAutoStaticsCleanup] private static readonly ProfilingSampler samplerBlur = new ProfilingSampler("Basis GI Blur");
     [NoAutoStaticsCleanup] private static readonly ProfilingSampler samplerComposite = new ProfilingSampler("Basis GI Composite");
+    [NoAutoStaticsCleanup] private static readonly ProfilingSampler samplerUpscale = new ProfilingSampler("Basis GI Upscale");
 
     public static float GpuMs =>
         samplerCopy.gpuElapsedTime + samplerLightmapMask.gpuElapsedTime + samplerSurface.gpuElapsedTime + samplerCoarse.gpuElapsedTime + samplerCascades.gpuElapsedTime + samplerWorld.gpuElapsedTime + samplerWorldCapture.gpuElapsedTime +
-        samplerTemporal.gpuElapsedTime + samplerBlur.gpuElapsedTime + samplerComposite.gpuElapsedTime +
+        samplerTemporal.gpuElapsedTime + samplerBlur.gpuElapsedTime + samplerComposite.gpuElapsedTime + samplerUpscale.gpuElapsedTime +
         samplerRayPrepass.gpuElapsedTime + samplerRayTrace.gpuElapsedTime + samplerRayResolve.gpuElapsedTime;
 
     public static void SetProfilingEnabled(bool enabled)
@@ -214,9 +233,14 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         samplerCoarse.enableRecording = enabled;
         samplerCascades.enableRecording = enabled;
         samplerWorld.enableRecording = enabled;
+        samplerWorldVoxelize.enableRecording = enabled;
+        foreach (ProfilingSampler level in samplerWorldVoxelizeLevel) { level.enableRecording = enabled; }
+        samplerWorldCascades.enableRecording = enabled;
+        samplerWorldResolve.enableRecording = enabled;
         samplerTemporal.enableRecording = enabled;
         samplerBlur.enableRecording = enabled;
         samplerComposite.enableRecording = enabled;
+        samplerUpscale.enableRecording = enabled;
         samplerRayPrepass.enableRecording = enabled;
         samplerRayTrace.enableRecording = enabled;
         samplerRayResolve.enableRecording = enabled;
@@ -230,7 +254,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
     public static float GpuMsTrace => samplerCascades.gpuElapsedTime + samplerWorld.gpuElapsedTime;
     public static float GpuMsTemporal => samplerTemporal.gpuElapsedTime;
     public static float GpuMsBlur => samplerBlur.gpuElapsedTime;
-    public static float GpuMsComposite => samplerComposite.gpuElapsedTime;
+    public static float GpuMsComposite => samplerComposite.gpuElapsedTime + samplerUpscale.gpuElapsedTime;
 
     private static int invocationFrame = -1, invocationCount;
     public static int InvocationsThisFrame => invocationCount;
@@ -250,6 +274,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
     public BasisGlobalIlluminationDebugView DebugView;
     public bool UseNormalsTexture;
     public bool UseMotionVectors;
+    public bool UseExternalMotion;
     public bool RayTracingAvailable;
     private bool loggedRayTracingFallback;
     private bool loggedComputeBackend;
@@ -358,8 +383,10 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         Vector3 CameraPosition = camera.transform.position;
         RenderTextureDescriptor descriptor = cameraData.cameraTargetDescriptor;
         int divisor = settings.ResolvedResolutionDivisor();
-        int tracedWidth = Mathf.Max(1, descriptor.width / divisor);
-        int tracedHeight = Mathf.Max(1, descriptor.height / divisor);
+        Vector2Int tracedSize = settings.ResolvedTracedSize(descriptor.width, descriptor.height);
+        int tracedWidth = tracedSize.x;
+        int tracedHeight = tracedSize.y;
+        if (camera.cameraType == CameraType.Game && camera.targetTexture == null) { LastSourceSize = new Vector2Int(descriptor.width, descriptor.height); }
 
         int frame = Time.renderedFrameCount + FrameOffset;
         BasisGlobalIlluminationHistory.Key historyKey = BasisGlobalIlluminationHistory.ComputeKey(camera, cameraData.xr);
@@ -402,7 +429,22 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         TextureHandle normals = UseNormalsTexture && resourceData.cameraNormalsTexture.IsValid() ? resourceData.cameraNormalsTexture : TextureHandle.nullHandle;
 
         // bilateral blur and the composite downstream read the same traced texture either way. A GPU or a
-        bool rayTraced = settings.IsRayTraced() && PrepareRayTracing(settings, camera, CameraPosition, frame);
+        TextureHandle externalMotion = UseExternalMotion && resourceData.motionVectorColor.IsValid() ? resourceData.motionVectorColor : TextureHandle.nullHandle;
+        int upscaleDivisor = Mathf.Clamp(settings.ResolvedResolutionDivisor(), 1, 4);
+        bool upscale = TemporalUpsample && settings.IsExternal() && externalMotion.IsValid() && upscaleDivisor > 1 && tracedWidth < descriptor.width && DebugView == BasisGlobalIlluminationDebugView.None;
+        Vector2 nextJitter = upscale ? UpsampleJitter(history.JitterIndex + 1, upscaleDivisor) : Vector2.zero;
+        externalJitter = new Vector4(nextJitter.x, nextJitter.y, history.SubmitJitter.x, history.SubmitJitter.y);
+        bool external = settings.IsExternal() && PrepareExternal(settings, cameraData, tracedWidth, tracedHeight, externalMotion.IsValid());
+        if (external && externalSubmit)
+        {
+            history.DisplayJitter = externalBehind ? history.SubmitJitter : nextJitter;
+            history.SubmitJitter = nextJitter;
+            history.JitterIndex = (history.JitterIndex + 1) & 0xffff;
+        }
+        else if (!external) { history.SubmitJitter = history.DisplayJitter = Vector2.zero; }
+        externalDisplayJitter = history.DisplayJitter;
+        upscale &= external;
+        bool rayTraced = !external && settings.IsRayTraced() && PrepareRayTracing(settings, camera, CameraPosition, frame);
         float obscuranceIntensity = BasisGlobalIlluminationFeature.ExternalAmbientOcclusionActive?.Invoke(camera) == true
             ? 0f
             : settings.obscuranceIntensity;
@@ -412,7 +454,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         // handle rather than the intent: with the keyword on and no texture bound the sample reads zero,
         // which is full suppression everywhere - exactly the fail-dangerous direction the mask's clear-to-
         // one polarity exists to rule out.
-        TextureHandle lightmapMask = settings.lightmappedReceive < 1f && (SceneHasLightmaps() || LightmapMaskForcedValue >= 0f)
+        TextureHandle lightmapMask = (settings.lightmappedReceive < 1f || settings.IsExternalBaked()) && (SceneHasLightmaps() || LightmapMaskForcedValue >= 0f)
             ? RecordLightmapMask(renderGraph, frameData, resourceData, cameraData, descriptor, tracedWidth, tracedHeight)
             : TextureHandle.nullHandle;
         CoreUtils.SetKeyword(material, "_BASISGI_LIGHTMAP_MASK", lightmapMask.IsValid());
@@ -422,6 +464,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         // Declared out here because the temporal filter runs in both modes and wants it whenever the screen
         // space gather built it. The ray traced mode reconstructs its own positions and never asks.
         TextureHandle tracedDepth = TextureHandle.nullHandle;
+        TextureHandle tracedNormal = TextureHandle.nullHandle;
 
         // The ray budget is resolved before anything reads it, because the denoiser is driven by how many
         // samples a pixel actually paid for: a ceiling applied further down would leave the filter
@@ -454,8 +497,13 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         FillConstants(settings, frame, rayTraced, rayCount, obscuranceIntensity);
         int emitterCount = settings.emitters ? GatherEmitters(camera, settings.ResolvedMaxEmitters()) : 0;
 
-        worldRayTraced = rayTraced;
-        if (rayTraced)
+        worldRayTraced = rayTraced || external;
+        if (external)
+        {
+            ReleaseWorldIfAllocated();
+            traced = RecordExternal(renderGraph, resourceData, cameraData, surface, normals, lightmapMask, externalMotion, tracedWidth, tracedHeight, descriptor, indirectDescriptor);
+        }
+        else if (rayTraced)
         {
             ReleaseWorldIfAllocated();
             RecordRayTraced(renderGraph, resourceData, cameraData, settings, traced, tracedWidth, tracedHeight, descriptor, frame, emitterCount, rayCount, bounces, lightSamples, sky, obscuranceIntensity);
@@ -499,7 +547,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
                 builder.SetRenderFunc((PassData data, RasterGraphContext context) => Execute(data, context));
             }
 
-            RecordWorldCapture(renderGraph, resourceData, camera, sceneColor, surface, tracedWidth, tracedHeight);
+            RecordWorldCapture(renderGraph, resourceData, camera, resourceData.cameraColor, surface, tracedWidth, tracedHeight);
 
             RecordDepthPyramid(renderGraph, resourceData, descriptor, tracedWidth, tracedHeight, divisor,
                 false, true, out tracedDepth, out TextureHandle coarse);
@@ -509,11 +557,11 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
             SharedTracedDepthCamera = camera;
 
             RecordRadianceCascades(renderGraph, resourceData, settings, sceneColorDescriptor, descriptor, sceneColor, tracedDepth,
-                normals, traced, tracedWidth, tracedHeight, frame, emitterCount, sky, alternateEyes);
+                normals, traced, tracedWidth, tracedHeight, frame, emitterCount, sky, alternateEyes, out tracedNormal);
         }
 
         TextureHandle denoiseSource = traced;
-        if (settings.temporalFilter)
+        if (settings.temporalFilter && !external)
         {
             using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass("Basis GI Temporal", out PassData passData, samplerTemporal))
             {
@@ -529,6 +577,8 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
                 passData.previousViewProjection = previousViewProjection;
                 passData.tracedDepth = tracedDepth;
                 passData.tracedDepthValid = tracedDepth.IsValid();
+                passData.tracedNormal = tracedNormal;
+                passData.tracedNormalValid = tracedNormal.IsValid();
                 // Pooled PassData: the reflection temporal sets these, so this pass has to unset them or
                 // inherit a dead graph's handle and run the diffuse accumulation as a reflection.
                 passData.specularHitDistance = TextureHandle.nullHandle;
@@ -543,6 +593,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
                 builder.UseTexture(historyReadStats);
                 builder.UseTexture(resourceData.cameraDepthTexture);
                 if (tracedDepth.IsValid()) { builder.UseTexture(tracedDepth); }
+                if (tracedNormal.IsValid()) { builder.UseTexture(tracedNormal); }
                 if (motionValid) { builder.UseTexture(motion); }
                 builder.AllowGlobalStateModification(true);
                 builder.SetRenderFunc((PassData data, RasterGraphContext context) => Execute(data, context));
@@ -553,23 +604,63 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         // The filter reads the statistics the temporal pass just wrote, so it knows how many frames each
         // pixel has behind it and how far its own luminance has been swinging. Where the temporal filter is
         // switched off there are none, and the filter falls back to treating every pixel as unresolved.
-        bool statsValid = settings.temporalFilter;
-        int taps = Mathf.Clamp(Mathf.RoundToInt(settings.smoothing * 2f), 0, 4);
+        bool statsValid = settings.temporalFilter && !external;
+        int taps = external ? 0 : Mathf.Clamp(Mathf.RoundToInt(settings.smoothing * 2f), 0, 4);
         if (taps > 0)
         {
             int levels = rayTraced ? (settings.wideBlur ? BlurLevels : BlurLevels - 1) : 1;
             for (int level = 0; level < levels; level++)
             {
                 float stride = 1 << level;
-                denoiseSource = RecordBlur(renderGraph, resourceData, denoiseSource, blurA, historyWriteStats, statsValid, new Vector4(stride / tracedWidth, 0f, taps, 0f));
-                denoiseSource = RecordBlur(renderGraph, resourceData, denoiseSource, blurB, historyWriteStats, statsValid, new Vector4(0f, stride / tracedHeight, taps, 0f));
+                denoiseSource = RecordBlur(renderGraph, resourceData, denoiseSource, blurA, historyWriteStats, statsValid, tracedNormal, new Vector4(stride / tracedWidth, 0f, taps, 0f));
+                denoiseSource = RecordBlur(renderGraph, resourceData, denoiseSource, blurB, historyWriteStats, statsValid, tracedNormal, new Vector4(0f, stride / tracedHeight, taps, 0f));
             }
         }
+
+        bool upscaled = false;
+        if (upscale)
+        {
+            bool fresh = history.EnsureUpscale(descriptor);
+            bool upscaleHistory = history.UpscaleValid && !fresh && contiguous && history.UpscaleFrame >= 0 && frame - history.UpscaleFrame <= BasisGlobalIlluminationHistory.AllowedGap(history.Stride);
+            TextureHandle upscaleRead = renderGraph.ImportTexture(history.Upscale[1 - history.UpscaleWrite]);
+            TextureHandle upscaleWrite = renderGraph.ImportTexture(history.Upscale[history.UpscaleWrite]);
+            using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass("Basis GI Upscale", out PassData passData, samplerUpscale))
+            {
+                passData.stage = Stage.Upscale;
+                passData.material = material;
+                passData.materialPass = PassUpscale;
+                passData.sharedConstants = true;
+                Configure(passData, settings, tracedWidth, tracedHeight, descriptor, emitterCount, sky);
+                passData.upsampleParams = new Vector4(1f, 0f, externalDisplayJitter.x, externalDisplayJitter.y);
+                passData.source = denoiseSource;
+                passData.indirect = denoiseSource;
+                passData.history = upscaleRead;
+                passData.historyValid = upscaleHistory;
+                passData.motion = externalMotion;
+                passData.normals = normals;
+                builder.SetRenderAttachment(upscaleWrite, 0, AccessFlags.WriteAll);
+                builder.UseTexture(denoiseSource);
+                builder.UseTexture(upscaleRead);
+                builder.UseTexture(externalMotion);
+                builder.UseTexture(resourceData.cameraDepthTexture);
+                if (normals.IsValid()) { builder.UseTexture(normals); }
+                builder.AllowGlobalStateModification(true);
+                builder.SetRenderFunc((PassData data, RasterGraphContext context) => Execute(data, context));
+            }
+            denoiseSource = upscaleWrite;
+            history.UpscaleWrite = 1 - history.UpscaleWrite;
+            history.UpscaleValid = true;
+            history.UpscaleFrame = frame;
+            upscaled = true;
+        }
+        else { history.UpscaleValid = false; }
 
         using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass("Basis GI Composite", out PassData passData, samplerComposite))
         {
             passData.stage = Stage.Composite;
             passData.material = material;
+            passData.sharedConstants = external;
+            if (external) { Configure(passData, settings, tracedWidth, tracedHeight, descriptor, emitterCount, sky); passData.upsampleParams = new Vector4(1f, upscaled ? 1f : 0f, externalDisplayJitter.x, externalDisplayJitter.y); }
             passData.materialPass = DebugView != BasisGlobalIlluminationDebugView.None ? PassDebug : (surface.IsValid() ? PassCompositeSurface : PassComposite);
             passData.surface = surface;
             passData.surfaceValid = surface.IsValid();
@@ -583,9 +674,12 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
             // clear, but not when it is left set by whichever pass ran before it.
             passData.stats = historyWriteStats;
             passData.statsValid = statsValid;
+            passData.tracedNormal = tracedNormal;
+            passData.tracedNormalValid = tracedNormal.IsValid();
+            if (tracedNormal.IsValid()) { builder.UseTexture(tracedNormal); }
             passData.lightmapMask = lightmapMask;
             passData.lightmapMaskValid = lightmapMask.IsValid();
-            passData.lightmapParams = new Vector4(settings.lightmappedReceive, 0f, 0f, 0f);
+            passData.lightmapParams = new Vector4(external && settings.IsExternalBaked() ? 1f : settings.lightmappedReceive, 0f, 0f, 0f);
             builder.SetRenderAttachment(resourceData.cameraColor, 0, AccessFlags.ReadWrite);
             builder.UseTexture(denoiseSource);
             builder.UseTexture(historyWriteStats);
@@ -598,7 +692,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
 
         StoreViewProjection(cameraData, history.PreviousViewProjection);
         history.Write = history.Read;
-        history.Valid = settings.temporalFilter;
+        history.Valid = settings.temporalFilter && !external;
         history.RecordFrame(frame);
         BasisGlobalIlluminationHistory.PruneStale(frame, HistoryMaxAge);
     }
@@ -612,6 +706,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         passData.tint = settings.tint.linear;
         passData.tracedTexelSize = new Vector4(1f / tracedWidth, 1f / tracedHeight, tracedWidth, tracedHeight);
         passData.sourceTexelSize = new Vector4(1f / descriptor.width, 1f / descriptor.height, descriptor.width, descriptor.height);
+        passData.upsampleParams = Vector4.zero;
         passData.debugView = (int)DebugView;
         passData.emitterCount = emitterCount;
         passData.emitterSpheres = emitterSpheres;
@@ -719,6 +814,9 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
             data.diffuseEnabled = true;
             data.specularEnabled = false;
             data.rayCount = rayCount;
+            data.gazeFocal = BasisGazeFoveationState.Focal;
+            data.gazeBands = BasisGazeFoveationState.Bands;
+            data.gazeEffects = BasisGazeFoveationState.Effects;
             data.bounces = bounces;
             data.lightCount = tracer.Lights.Count;
             data.lightSamples = lightSamples;
@@ -800,6 +898,9 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         shader.SetIntParam(cmd, idRtDiffuseEnabled, data.diffuseEnabled ? 1 : 0);
         shader.SetIntParam(cmd, idRtSpecularEnabled, data.specularEnabled ? 1 : 0);
         shader.SetIntParam(cmd, idRtRayCount, data.rayCount);
+        shader.SetVectorParam(cmd, idGazeFocal, data.gazeFocal);
+        shader.SetVectorParam(cmd, idGazeBands, data.gazeBands);
+        shader.SetVectorParam(cmd, idGazeEffects, data.gazeEffects);
         shader.SetIntParam(cmd, idRtBounces, data.bounces);
         shader.SetIntParam(cmd, idRtLightCount, data.lightCount);
         shader.SetIntParam(cmd, idRtLightSamples, data.lightSamples);
@@ -1153,7 +1254,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
     }
 
     private TextureHandle RecordBlur(RenderGraph renderGraph, UniversalResourceData resourceData, TextureHandle source, TextureHandle target,
-        TextureHandle stats, bool statsValid, Vector4 axis)
+        TextureHandle stats, bool statsValid, TextureHandle tracedNormal, Vector4 axis)
     {
         using (IRasterRenderGraphBuilder builder = renderGraph.AddRasterRenderPass("Basis GI Blur", out PassData passData, samplerBlur))
         {
@@ -1165,9 +1266,12 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
             passData.blurAxis = axis;
             passData.stats = stats;
             passData.statsValid = statsValid;
+            passData.tracedNormal = tracedNormal;
+            passData.tracedNormalValid = tracedNormal.IsValid();
             builder.SetRenderAttachment(target, 0, AccessFlags.WriteAll);
             builder.UseTexture(source);
             builder.UseTexture(stats);
+            if (tracedNormal.IsValid()) { builder.UseTexture(tracedNormal); }
             builder.UseTexture(resourceData.cameraDepthTexture);
             builder.AllowGlobalStateModification(true);
             builder.SetRenderFunc((PassData data, RasterGraphContext context) => Execute(data, context));
@@ -1201,7 +1305,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         CoreUtils.SetKeyword(material, "_BASISGI_RC_MERGE_FIX", settings.ResolvedMergeFix());
         CoreUtils.SetKeyword(material, "_BASISGI_HIERARCHICAL_MARCH", settings.hierarchicalMarch);
         CoreUtils.SetKeyword(material, "_BASISGI_NEIGHBOURHOOD_CLAMP", settings.neighbourhoodClamp);
-        CoreUtils.SetKeyword(material, "_BASISGI_BILATERAL_UPSAMPLE", settings.bilateralUpsample && settings.ResolvedResolutionDivisor() > 1);
+        CoreUtils.SetKeyword(material, "_BASISGI_BILATERAL_UPSAMPLE", settings.bilateralUpsample && (settings.ResolvedResolutionDivisor() > 1 || (settings.IsExternal() && (int)settings.resolution > 4)));
     }
 
     private void FillConstants(BasisGlobalIlluminationSettings settings, int frame, bool rayTraced, int rayCount, float obscuranceIntensity)
@@ -1210,10 +1314,12 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         constants[1] = new Vector4(settings.maxRayLength, settings.thickness, settings.jitter, settings.fadeDistance);
         // The fallback's intensity rides with the sky binding rather than here, because that is where the
         // cubemap it applies to comes from.
-        constants[2] = new Vector4(rayCount, settings.ResolvedRaySteps(), settings.fireflyClamp, settings.bounceFeedback);
+        // A negative ray count tells the denoiser the ray traced gather thinned its rays away from the
+        // gaze, so it rebuilds each pixel's real count (BasisGIPixelRayCount) instead of trusting this one.
+        bool gazeRays = rayTraced && BasisGazeFoveationState.Focal.w > 0f && BasisGazeFoveationState.Effects.z > 0.5f;
+        constants[2] = new Vector4(gazeRays ? -rayCount : rayCount, settings.ResolvedRaySteps(), settings.fireflyClamp, settings.bounceFeedback);
         float temporalResponse = settings.temporalResponse * RayTemporalResponseScale;
-        constants[3] = new Vector4(frame % 64, temporalResponse, settings.depthRejection, settings.emitterIntensity);
-    }
+        constants[3] = new Vector4(frame % 64, temporalResponse, settings.depthRejection, settings.emitterIntensity);    }
 
     /// <summary>The emitter position and radius the shader would read at this slot.</summary>
     public static Vector4 EmitterSphereAt(int slot)
@@ -1325,6 +1431,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
             case Stage.Temporal:
                 cmd.SetGlobalFloat(idSkipEye, data.skipEye);
                 BindTracedDepth(cmd, data);
+                BindTracedNormal(cmd, data);
                 cmd.SetGlobalTexture(idIndirect, data.indirect);
                 cmd.SetGlobalTexture(idHistory, data.history);
                 cmd.SetGlobalTexture(idHistoryStats, data.historyStats);
@@ -1340,13 +1447,26 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
                 cmd.SetGlobalTexture(idIndirect, data.indirect);
                 cmd.SetGlobalTexture(idStats, data.stats);
                 cmd.SetGlobalFloat(idStatsValid, data.statsValid ? 1f : 0f);
+                BindTracedNormal(cmd, data);
                 cmd.SetGlobalVector(idBlurAxis, data.blurAxis);
                 break;
+            case Stage.Upscale:
+                SetSharedConstants(cmd, data);
+                cmd.SetGlobalTexture(idIndirect, data.indirect);
+                cmd.SetGlobalTexture(idHistory, data.history);
+                cmd.SetGlobalFloat(idHistoryValid, data.historyValid ? 1f : 0f);
+                cmd.SetGlobalTexture(idMotion, data.motion);
+                cmd.SetGlobalFloat(idStatsValid, 0f);
+                cmd.SetGlobalFloat(idTracedNormalValid, 0f);
+                if (data.normals.IsValid()) { cmd.SetGlobalTexture(idNormals, data.normals); }
+                break;
             case Stage.Composite:
+                if (data.sharedConstants) { SetSharedConstants(cmd, data); }
                 BindSurface(cmd, data);
                 cmd.SetGlobalTexture(idIndirect, data.indirect);
                 cmd.SetGlobalTexture(idStats, data.stats);
                 cmd.SetGlobalFloat(idStatsValid, data.statsValid ? 1f : 0f);
+                BindTracedNormal(cmd, data);
                 if (data.lightmapMaskValid)
                 {
                     cmd.SetGlobalTexture(idLightmapMask, data.lightmapMask);
@@ -1357,6 +1477,7 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         }
 
         Blitter.BlitTexture(cmd, data.source, new Vector4(1f, 1f, 0f, 0f), data.material, data.materialPass);
+        if (data.stage == Stage.Composite && data.materialPass == PassCompositeSurface) { Blitter.BlitTexture(cmd, data.source, new Vector4(1f, 1f, 0f, 0f), data.material, PassCompositeUnknownSurface); }
     }
 
     /// <summary>
@@ -1373,15 +1494,21 @@ public sealed partial class BasisGlobalIlluminationPass : ScriptableRenderPass
         if (data.tracedDepthValid) { cmd.SetGlobalTexture(idTracedDepth, data.tracedDepth); }
     }
 
+    private static void BindTracedNormal(RasterCommandBuffer cmd, PassData data)
+    {
+        cmd.SetGlobalFloat(idTracedNormalValid, data.tracedNormalValid ? 1f : 0f);
+        if (data.tracedNormalValid) { cmd.SetGlobalTexture(idTracedNormal, data.tracedNormal); }
+    }
+
     private static void SetSharedConstants(RasterCommandBuffer cmd, PassData data)
     {
         cmd.SetGlobalVector(idParams0, data.constants[0]);
         cmd.SetGlobalVector(idParams1, data.constants[1]);
         cmd.SetGlobalVector(idParams2, data.constants[2]);
-        cmd.SetGlobalVector(idParams3, data.constants[3]);
-        cmd.SetGlobalVector(idTint, data.tint);
+        cmd.SetGlobalVector(idParams3, data.constants[3]);        cmd.SetGlobalVector(idTint, data.tint);
         cmd.SetGlobalVector(idTracedTexelSize, data.tracedTexelSize);
         cmd.SetGlobalVector(idSourceTexelSize, data.sourceTexelSize);
+        cmd.SetGlobalVector(idUpsampleParams, data.upsampleParams);
         cmd.SetGlobalVector(idSky, data.sky);
         cmd.SetGlobalVector(idSkyDecode, data.skyDecode);
         cmd.SetGlobalInteger(idDebugView, data.debugView);

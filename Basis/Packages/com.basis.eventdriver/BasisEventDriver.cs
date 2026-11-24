@@ -182,6 +182,7 @@ namespace Basis.EventDriver
                 BasisAuthoredMotionSystem.Dispose();
                 BasisConstraintSystem.Dispose();
                 Basis.Scripts.Rendering.BasisVisibilitySystem.Dispose();
+                Basis.Scripts.Contacts.BasisContactSystem.Dispose();
                 BasisAvatarBufferPool.Deinitialize();
             }
             finally
@@ -498,12 +499,6 @@ namespace Basis.EventDriver
                 Basis.Scripts.Networking.Sync.BasisSyncDriver.ScheduleRemote(DeltaTime);
             }
 
-            // The SteamVR input worker kicked in Update is joined here, ahead of the eye block
-            // (the first main-thread reader of action state this frame).
-            if (BasisDeviceManagement.HasEvents)
-            {
-                BasisDeviceManagement.Instance.SimulateJoin();
-            }
             using (Prof.EyeTrackingSimulate.Auto())
             {
                 Basis.Scripts.Device_Management.EyeTracking.BasisEyeTrackingManager.Simulate();
@@ -555,6 +550,11 @@ namespace Basis.EventDriver
             ProfileBegin(PROF_DEVICE_MANAGEMENT);
             if (BasisDeviceManagement.HasEvents)
             {
+                // The SteamVR input worker kicked in Update is joined here, not at the top of LateUpdate:
+                // the eye, comms and network apply stages above never read SteamVR action state (eye
+                // providers hand back gaze cached by the previous device poll), so they overlap the
+                // worker. The device loop and event pump below are the first that may touch it.
+                BasisDeviceManagement.Instance.SimulateJoin();
                 using (Prof.DeviceManagement.Auto())
                 {
                     BasisDeviceManagement.Instance.Simulate();
@@ -915,6 +915,7 @@ namespace Basis.EventDriver
             // Touch reporting reads the same posed bones. Returns on a count check when no content
             // has asked for jiggle events, which is the usual case.
             Basis.Scripts.BasisSdk.Interactions.BasisJiggleInteractionEvents.FrameTick();
+            Basis.Scripts.Contacts.BasisContactSystem.FrameTick();
             // Avatar visibility schedules here and is joined at the LateUpdate tail. Bounds come off
             // the avatar roots through a TransformAccessArray job, so the main thread only packs the
             // camera frusta; this is the earliest that transform job can go — it needs the same
@@ -1062,6 +1063,7 @@ namespace Basis.EventDriver
             {
                 Basis.Scripts.Rendering.BasisVisibilitySystem.CompleteAndApply();
             }
+            Basis.Scripts.Contacts.BasisContactSystem.CompleteTransformRead();
 
             // One-shot NaN hunter for the Invalid AABB / IsFinite(distanceForSort) spam: names
             // the first non-finite camera/renderer and disarms. Armed from Basis/Debug/Finite

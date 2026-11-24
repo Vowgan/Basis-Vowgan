@@ -175,10 +175,12 @@ public static class NetworkServer
         BasisNetworkCore.BasisNetworkIDDatabase.Reset();
         BasisNetworkResourceManagement.Reset();
         BasisNetworkPreloadResourceManagement.Reset();
+        BasisNetworkPredownloadManagement.Reset();
         BasisNetworkContentShare.Reset();
         BasisNetworkPIPCamera.Reset();
         Basis.Network.Server.Generic.BasisNetworkImageCache.Reset();
         Basis.Network.Server.Generic.BasisNetworkClipCache.Reset();
+        Basis.Network.Server.Generic.BasisMediaPersistenceRegistry.Reset();
         Basis.Network.Server.Generic.BasisImageBandwidthGovernor.Reset();
         BasisNetworkServer.BasisServerP2PBroker.Reset();
     }

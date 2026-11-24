@@ -11,8 +11,25 @@ namespace Basis.BasisUI
         public BasisSettingsBinding<T> SettingsBinding { get; private set; }
         public virtual void AssignBinding(BasisSettingsBinding<T> binding)
         {
+            if (SettingsBinding != null && _followBinding != null) SettingsBinding.OnChanged -= _followBinding;
             SettingsBinding = binding;
+            _followBinding ??= FollowBinding;
+            SettingsBinding.OnChanged += _followBinding;
             SetValueWithoutNotify(SettingsBinding.RawValue);
+        }
+
+        private Action<T> _followBinding;
+
+        private void FollowBinding(T value)
+        {
+            if (this == null)
+            {
+                if (SettingsBinding != null) SettingsBinding.OnChanged -= _followBinding;
+                return;
+            }
+            if (!BasisSettingsModeScope.Applying || EqualityComparer<T>.Default.Equals(Value, value)) return;
+            SetValueWithoutNotify(value);
+            OnValueChanged?.Invoke(value);
         }
 
         public T Value { get; protected set; }
@@ -25,6 +42,7 @@ namespace Basis.BasisUI
             SettingsBinding?.SetValue(value);
             OnValueChanged?.Invoke(value);
             ApplyValue();
+            if (LiveFavouriteKey != null) BasisSettingFavourites.LiveChanged(LiveFavouriteKey);
         }
 
         public virtual void SetValueWithoutNotify(T value)
@@ -60,7 +78,7 @@ namespace Basis.BasisUI
         public override bool HasResetDefault =>
             SupportsResetGesture && (SettingsBinding != null || _hasExplicitResetDefault);
 
-        public override bool HasPanelOptions => HasResetDefault || BasisContentShareSetting.CanOffer(this);
+        public override bool HasPanelOptions => HasResetDefault || BasisContentShareSetting.CanOffer(this) || (LiveFavouriteKey != null && BasisSettingFavourites.CanFavourite(this));
 
         public override string BoundSettingKey => SettingsBinding?.BindingKey;
 
@@ -79,7 +97,7 @@ namespace Basis.BasisUI
         {
             if (!HasResetDefault)
             {
-                BasisContentShareSetting.OfferShare(this);
+                if (!BasisSettingFavourites.OfferOptions(this)) BasisContentShareSetting.OfferShare(this);
                 return;
             }
 
@@ -111,6 +129,7 @@ namespace Basis.BasisUI
             if (menu.Dialogue == null) return;
             AddPanelOptions(menu.Dialogue);
             BasisContentShareSetting.AddShareOption(this, menu.Dialogue);
+            BasisSettingFavourites.AddOption(this, menu.Dialogue);
         }
 
         public override void ApplyResetToDefault()
@@ -139,6 +158,7 @@ namespace Basis.BasisUI
             SetValueWithoutNotify(target);
             SettingsBinding?.SetValue(target);
             OnValueChanged?.Invoke(target);
+            if (LiveFavouriteKey != null) BasisSettingFavourites.LiveChanged(LiveFavouriteKey);
         }
 
         /// <summary>

@@ -1,6 +1,8 @@
 using Basis;
 using Basis.BasisUI;
+using Basis.Scripts.BasisSdk.Interactions;
 using Basis.Scripts.Device_Management;
+using Basis.Scripts.Device_Management.Devices;
 using Basis.Scripts.Device_Management.Devices.Desktop;
 using Basis.Scripts.TransformBinders.BoneControl;
 using System;
@@ -104,7 +106,7 @@ public static class SettingsProviderControllerConfig
             container, BasisLocalization.Get("settings.controls.actionBindings.title"),
             BasisLocalization.Get("settings.controls.actionBindings.description"), group =>
         {
-            BuildBindingsUI(group.ContentParent);
+            BuildBindingsUI(group);
         });
 
         // Grid Snap (placement snapping for held objects)
@@ -487,6 +489,7 @@ public static class SettingsProviderControllerConfig
         BasisSettingsDefaults.DominantHand.ResetToDefault();
         BasisSettingsDefaults.DesktopInputInVR.ResetToDefault();
         BasisSettingsDefaults.QuestControllerFix.ResetToDefault();
+        BasisSettingsDefaults.DevGenericInputNames.ResetToDefault();
         BasisSettingsDefaults.InvertMouse.ResetToDefault();
         BasisSettingsDefaults.mousesensitivty.ResetToDefault();
         BasisSettingsDefaults.usesnapturn.ResetToDefault();
@@ -548,8 +551,9 @@ public static class SettingsProviderControllerConfig
             binding);
         slider.Descriptor.SetTooltip(BasisLocalization.Get(localizationKey + ".tooltip"));
     }
-    private static void BuildBindingsUI(RectTransform container)
+    private static void BuildBindingsUI(PanelElementDescriptor section)
     {
+        RectTransform container = section.ContentParent;
         var roles = (BasisBoneTrackedRole[])Enum.GetValues(typeof(BasisBoneTrackedRole));
         var roleNames = roles.Select(BodyRoleLabel).ToArray();
 
@@ -577,7 +581,6 @@ public static class SettingsProviderControllerConfig
         }
 
         var selectorGroup = PanelElementDescriptor.CreateNew(PanelElementDescriptor.ElementStyles.Group, container);
-        selectorGroup.SetDescription(BasisLocalization.Get("settings.controls.actionBindings.description"));
 
         PanelDropdown modeDropdown = PanelDropdown.CreateNewEntry(selectorGroup.ContentParent);
         modeDropdown.Descriptor.SetTitle(BasisLocalization.Get("settings.platform.deviceMode"));
@@ -587,9 +590,9 @@ public static class SettingsProviderControllerConfig
         PanelDropdown actionDropdown = PanelDropdown.CreateNewEntry(selectorGroup.ContentParent);
         actionDropdown.Descriptor.SetTitle(BasisLocalization.Get("settings.controls.action"));
         actionDropdown.Descriptor.SetTooltip(BasisLocalization.Get("settings.controls.action.tooltip"));
-        actionDropdown.AssignLocalizedEntries(actionNames, actionKeys);
         if (actionNames.Count > 0)
         {
+            actionDropdown.AssignEntries(actionNames, ActionLabels(actions, actionKeys, roles, BasisSettingsDefaults.DevGenericInputNames.RawValue || currentMode != BasisActionDriver.BindingsMode), ActionTooltips(actionKeys));
             actionDropdown.SetValueWithoutNotify(actionNames[0]);
         }
 
@@ -610,6 +613,21 @@ public static class SettingsProviderControllerConfig
 
         bool IsGone() => rolesGroup == null || rolesGroup.IsReleased;
 
+        // Runtime names only describe the controllers in hand, so another mode's bindings keep the generic labels.
+        void RefreshActionLabels(bool generic)
+        {
+            actionDropdown.AssignEntries(actionNames, ActionLabels(actions, actionKeys, roles, generic || detached != null || !IsLive(editMode)), ActionTooltips(actionKeys));
+        }
+
+        if (BasisSettingsDefaults.ShowDeveloperTab.RawValue)
+        {
+            PanelToggle genericNamesToggle = PanelToggle.CreateNewEntry(selectorGroup.ContentParent);
+            genericNamesToggle.Descriptor.SetTitle(BasisLocalization.Get("settings.controls.genericInputNames"));
+            genericNamesToggle.Descriptor.SetTooltip(BasisLocalization.Get("settings.controls.genericInputNames.tooltip"));
+            genericNamesToggle.AssignBinding(BasisSettingsDefaults.DevGenericInputNames);
+            genericNamesToggle.OnValueChanged += RefreshActionLabels;
+        }
+
         async void ShowMode(string mode)
         {
             int read = ++modeReads;
@@ -629,7 +647,28 @@ public static class SettingsProviderControllerConfig
             }
             editMode = mode;
             detached = loaded;
+            int modeIndex = modes.IndexOf(mode);
+            string modeLabel = modeIndex >= 0 ? modeLabels[modeIndex] : mode;
+            selectorGroup.SetDescription(detached != null ? BasisLocalization.Get("settings.controls.actionBindings.otherMode", modeLabel) : null);
+            RefreshActionLabels(BasisSettingsDefaults.DevGenericInputNames.RawValue);
             RefreshRoleToggles();
+        }
+
+        // What the selected action is bound to, readable without scrolling the whole role list.
+        void RefreshSummary()
+        {
+            var bound = new List<string>();
+            for (int i = 0; i < roles.Length; i++)
+            {
+                if (roleToggles[i] != null && roleToggles[i].Value)
+                {
+                    bound.Add(roleNames[i]);
+                }
+            }
+            rolesGroup.SetDescription(bound.Count > 0
+                ? BasisLocalization.Get("settings.controls.roles.boundTo", string.Join(", ", bound))
+                : BasisLocalization.Get("settings.controls.roles.none"));
+            section.ForceRebuild();
         }
 
         void RefreshRoleToggles()
@@ -643,6 +682,7 @@ public static class SettingsProviderControllerConfig
                 roleToggles[i].SetValueWithoutNotify(bound);
             }
             updatingUI = false;
+            RefreshSummary();
         }
 
         for (int i = 0; i < roles.Length; i++)
@@ -660,6 +700,7 @@ public static class SettingsProviderControllerConfig
                     return;
                 }
 
+                RefreshSummary();
                 string mode = editMode;
                 var map = detached;
                 if (map == null)
@@ -736,6 +777,65 @@ public static class SettingsProviderControllerConfig
         rolesGroup.OnInstanceReleased += Unsubscribe;
 
         ShowMode(currentMode);
+    }
+    private static List<string> ActionTooltips(List<string> actionKeys)
+    {
+        var tooltips = new List<string>(actionKeys.Count);
+        bool any = false;
+        for (int i = 0; i < actionKeys.Count; i++)
+        {
+            bool found = BasisLocalization.TryGet(actionKeys[i] + ".tooltip", out string tooltip);
+            tooltips.Add(found ? tooltip : null);
+            any |= found;
+        }
+        return any ? tooltips : null;
+    }
+    private static List<string> ActionLabels(ActionId[] actions, List<string> actionKeys, BasisBoneTrackedRole[] roles, bool generic)
+    {
+        var labels = new List<string>(actions.Length);
+        for (int i = 0; i < actions.Length; i++)
+        {
+            string inputName = generic ? null : RuntimeInputName(actions[i], roles);
+            labels.Add(inputName != null
+                ? BasisLocalization.Get("settings.controls.actionIdNamed." + LowerFirst(actions[i].ToString()), inputName)
+                : BasisLocalization.Get(actionKeys[i]));
+        }
+        return labels;
+    }
+    // The name each runtime gives the input behind an action, read from the devices on the roles the action is
+    // bound to (both hands when it is unbound). Left and right differ on some controllers (X / A), so both show.
+    private static string RuntimeInputName(ActionId action, BasisBoneTrackedRole[] roles)
+    {
+        if (!TryGetActionInputKey(action, out BasisInteractableObject.BasisInputKey key))
+        {
+            return null;
+        }
+        IReadOnlyList<BasisBoneTrackedRole> bound = BasisActionDriver.GetBindings(action);
+        var names = new List<string>(2);
+        for (int i = 0; i < roles.Length; i++)
+        {
+            BasisBoneTrackedRole role = roles[i];
+            bool wanted = bound.Count > 0 ? bound.Contains(role) : role == BasisBoneTrackedRole.LeftHand || role == BasisBoneTrackedRole.RightHand;
+            if (wanted && BasisInputDisplayNames.TryGet(role, key, out string name) && !names.Contains(name))
+            {
+                names.Add(name);
+            }
+        }
+        return names.Count > 0 ? string.Join(" / ", names) : null;
+    }
+    public static bool TryGetActionInputKey(ActionId action, out BasisInteractableObject.BasisInputKey key)
+    {
+        switch (action)
+        {
+            case ActionId.JumpOnPrimaryButton:
+            case ActionId.ToggleMicOnPrimaryReleaseIfNoHover: key = BasisInteractableObject.BasisInputKey.PrimaryButtonGetState; return true;
+            case ActionId.ToggleHamburgerOnSecondaryRelease: key = BasisInteractableObject.BasisInputKey.SecondaryButtonGetState; return true;
+            case ActionId.DescendOnGripButton: key = BasisInteractableObject.BasisInputKey.GripButton; return true;
+            case ActionId.RotateFromPrimary2DAxis:
+            case ActionId.SetMovementVectorFromPrimary2DAxis:
+            case ActionId.SetMovementSpeedMultiplierFromPrimary2DAxis: key = BasisInteractableObject.BasisInputKey.Primary2DAxis; return true;
+            default: key = default; return false;
+        }
     }
     public static string BodyRoleLabel(BasisBoneTrackedRole role) => BasisLocalization.Get("ui.bodyRole." + LowerFirst(role.ToString()));
     private static string LowerFirst(string value) => string.IsNullOrEmpty(value) ? value : char.ToLowerInvariant(value[0]) + value.Substring(1);

@@ -81,6 +81,11 @@ namespace Basis.BasisUI
         public static BasisSettingsBinding<bool> EnableFBT = new("enablefbt", new BasisPlatformDefault<bool>(true));
 
         /// <summary>
+        /// Saves the full-body calibration after every calibration and restores it on the next launch.
+        /// </summary>
+        public static BasisSettingsBinding<bool> RememberFullBodyCalibration = new("rememberfbtcalibration", new BasisPlatformDefault<bool>(true));
+
+        /// <summary>
         /// Master switch for the OSC acquisition server (face/body parameter ingest on
         /// UDP 9000/9001). When disabled, no OSC client is opened and no external
         /// programs can push avatar parameters.
@@ -263,6 +268,20 @@ namespace Basis.BasisUI
             other = "64bit"
         });
 
+        /// <summary>
+        /// Resolution of the opaque texture (_CameraOpaqueTexture) that refraction and frosted
+        /// glass shaders sample. "None" keeps it at full resolution.
+        /// </summary>
+        public static BasisSettingsBinding<string> OpaqueDownsampling = new("opaquedownsampling", new BasisPlatformDefault<string>
+        {
+            windows = "None",
+            lowEnd = "2x Bilinear",
+            android = "4x Bilinear",
+            ios = "4x Bilinear",
+            linux = "None",
+            other = "None"
+        });
+
         // ---------------- ACCESSIBILITY ----------------
         /// <summary>
         /// When enabled, the bloom intensity override is applied via a high-priority global Volume.
@@ -383,11 +402,6 @@ namespace Basis.BasisUI
         // camera and shades what it hits with the real lights and emissive materials - and it needs a GPU
         // with ray tracing, falling back to Screen Space on one that has none.
         public static BasisSettingsBinding<string> GlobalIlluminationMode = new("globalilluminationmode", new BasisPlatformDefault<string>("Radiance Cascades"));
-        // A quick way to snap Intensity, Saturation and Emitter Intensity together rather than one at a
-        // time: Natural is each at its own default, Unnatural pushes all three to an exaggerated,
-        // stylised look. Only ever written by the preset dropdown - nothing reads it to decide how to
-        // render, so it never needs to agree with where the three sliders actually sit.
-        public static BasisSettingsBinding<string> GlobalIlluminationPreset = new("globalilluminationpreset", new BasisPlatformDefault<string>("Natural"));
         // Avatars are skinned meshes, so this is what decides whether the people in the room bounce and
         // occlude light in the pose they are standing in. Dynamic re-bakes them on a per-frame budget.
         public static BasisSettingsBinding<string> GlobalIlluminationSkinnedMeshes = new("globalilluminationskinnedmeshes", new BasisPlatformDefault<string>("Proxy"));
@@ -396,6 +410,11 @@ namespace Basis.BasisUI
         // for people who would rather spend the frame on it.
         public static BasisSettingsBinding<string> GlobalIlluminationResolution = new("globalilluminationresolution", new BasisPlatformDefault<string>("Half"));
         public static BasisSettingsBinding<string> GlobalIlluminationFallback = new("globalilluminationfallback", new BasisPlatformDefault<string>("Reflection Probe"));
+        public static BasisSettingsBinding<string> GlobalIlluminationPathTracerBackend = new("globalilluminationpathtracerbackend", new BasisPlatformDefault<string>("DirectX"));
+        public static BasisSettingsBinding<string> GlobalIlluminationPathTracerGpu = new("globalilluminationpathtracergpu", new BasisPlatformDefault<string>("Same As Game"));
+        public static BasisSettingsBinding<bool> GlobalIlluminationPathTracerInProcess = new("globalilluminationpathtracerinprocess", new BasisPlatformDefault<bool>(true));
+        public static BasisSettingsBinding<string> GlobalIlluminationPathTracerRays = new("globalilluminationpathtracerrays", new BasisPlatformDefault<string>("2"));
+        public static BasisSettingsBinding<string> GlobalIlluminationPathTracerAvatarRays = new("globalilluminationpathtraceravatarrays", new BasisPlatformDefault<string>("2"));
         // Ray traced skips a baked-emissive surface's light by default, because that light already sits in
         // the lightmap and injecting it again lights the room twice from one lamp. Turning this on trades
         // that correctness for a stronger bounce - useful in a world with no lightmap to speak of, or when
@@ -406,7 +425,7 @@ namespace Basis.BasisUI
         // lightmap, so the composite re-applying both is double counting - the reason a carefully baked
         // world reads blown out and crushed at once with the effect on. This is how much such a surface
         // still receives; dynamic surfaces always receive in full, and 1 restores the old behaviour.
-        public static BasisSettingsBinding<float> GlobalIlluminationLightmappedReceive = new("globalilluminationlightmappedreceive", new BasisPlatformDefault<float>(0.25f));
+        public static BasisSettingsBinding<float> GlobalIlluminationLightmappedReceive = new("globalilluminationlightmappedreceive", new BasisPlatformDefault<float>(1f));
         // The bottom is not zero by the same rule as every other slider - and here the "off" of this
         // setting is the TOP anyway: 1 restores the old un-masked behaviour.
         public const float GI_LIGHTMAPPED_RECEIVE_MIN = 0.05f;
@@ -425,9 +444,6 @@ namespace Basis.BasisUI
         public static BasisSettingsBinding<float> GlobalIlluminationRayLength = new("globalilluminationraylength", new BasisPlatformDefault<float>(16f));
         public const float GI_RAY_LENGTH_MIN = 1f;
         public const float GI_RAY_LENGTH_MAX = 64f;
-        public static BasisSettingsBinding<float> GlobalIlluminationBounceFeedback = new("globalilluminationbouncefeedback", new BasisPlatformDefault<float>(0.6f));
-        public const float GI_BOUNCE_FEEDBACK_MIN = 0f;
-        public const float GI_BOUNCE_FEEDBACK_MAX = 1f;
         public static BasisSettingsBinding<bool> GlobalIlluminationCascadeOverride = new("globalilluminationcascadeoverride", new BasisPlatformDefault<bool>(false));
         public static BasisSettingsBinding<float> GlobalIlluminationCascadeCount = new("globalilluminationcascadecount", new BasisPlatformDefault<float>(6f));
         public const float GI_CASCADE_COUNT_MIN = 2f;
@@ -444,9 +460,6 @@ namespace Basis.BasisUI
         public static BasisSettingsBinding<float> GlobalIlluminationWorldVoxelSize = new("globalilluminationworldvoxelsize", new BasisPlatformDefault<float>(0.2f));
         public const float GI_WORLD_VOXEL_SIZE_MIN = 0.1f;
         public const float GI_WORLD_VOXEL_SIZE_MAX = 0.5f;
-        public static BasisSettingsBinding<float> GlobalIlluminationSmoothing = new("globalilluminationsmoothing", new BasisPlatformDefault<float>(1f));
-        public const float GI_SMOOTHING_MIN = 0.25f;
-        public const float GI_SMOOTHING_MAX = 2f;
         // How much of this frame's trace replaces the accumulated bounce. Low keeps the image stillest but
         // smears the bounce behind anything that moves, which is a comfort question in VR, so it is the
         // player's call rather than the world's.
@@ -461,7 +474,7 @@ namespace Basis.BasisUI
         // Emitters carry light from sources the trace cannot see: a sign or a strip light is under one
         // texel at traced resolution, and anything behind the camera is off screen entirely.
         public static BasisSettingsBinding<bool> GlobalIlluminationEmitters = new("globalilluminationemitters", new BasisPlatformDefault<bool>(true));
-        public static BasisSettingsBinding<float> GlobalIlluminationEmitterIntensity = new("globalilluminationemitterintensity", new BasisPlatformDefault<float>(3f));
+        public static BasisSettingsBinding<float> GlobalIlluminationEmitterIntensity = new("globalilluminationemitterintensity", new BasisPlatformDefault<float>(1f));
         public const float GI_EMITTER_INTENSITY_MIN = 0.1f;
         public const float GI_EMITTER_INTENSITY_MAX = 8f;
         // Off by default: a realtime reflection probe pays for the whole effect once per face.
@@ -683,6 +696,11 @@ namespace Basis.BasisUI
         public const float VRS_RADIUS_MAX = 1f;
         public static BasisSettingsBinding<float> VrsFovealInnerRadius = new("vrsfovealinner_v2", new BasisPlatformDefault<float>(0.25f));
         public static BasisSettingsBinding<float> VrsFovealOuterRadius = new("vrsfovealouter_v2", new BasisPlatformDefault<float>(0.31f));
+        public static BasisSettingsBinding<bool> VrsContentAdaptive = new("vrscontentadaptive", new BasisPlatformDefault<bool>(true));
+        public static BasisSettingsBinding<bool> GazeFoveateReflections = new("gazefoveatereflections", new BasisPlatformDefault<bool>(true));
+        public static BasisSettingsBinding<bool> GazeFoveateFog = new("gazefoveatefog", new BasisPlatformDefault<bool>(true));
+        public static BasisSettingsBinding<bool> GazeFoveateGI = new("gazefoveategi", new BasisPlatformDefault<bool>(true));
+        public static BasisSettingsBinding<bool> GazeFoveateRayTracedGI = new("gazefoveateraytracedgi", new BasisPlatformDefault<bool>(true));
 
         // Legacy master gizmo gate. The Developer UI no longer exposes this — gizmo
         // rendering now turns on whenever any individual gizmo toggle below is enabled
@@ -796,6 +814,10 @@ namespace Basis.BasisUI
         // (non-camera) body tracker is connected. This forces it visible in every mode, so
         // desktop users can reach the calibration panel — height recapture works without trackers.
         public static BasisSettingsBinding<bool> DevAlwaysShowCalibration = new("devalwaysshowcalibration", new BasisPlatformDefault<bool>(false));
+
+        // Action labels in Settings name each input the way the controller's runtime does (A Button, Trigger);
+        // this developer switch puts back the generic names (Primary Button, Grip).
+        public static BasisSettingsBinding<bool> DevGenericInputNames = new("devgenericinputnames", new BasisPlatformDefault<bool>(false));
 
         // When on, the local avatar calibration pipeline dumps every stage's scales/positions/
         // rotation eulers + offsets to a CSV under persistentDataPath/CalibrationDebug. Read once
@@ -1294,6 +1316,11 @@ namespace Basis.BasisUI
         public static BasisSettingsBinding<bool> DisableVRAutoHold = new("disablevrautohold", new BasisPlatformDefault<bool>(false));
         // Master switch for jiggle grab-and-pull: off = never initiate, never be grabbed, never apply observed grabs.
         public static BasisSettingsBinding<bool> JiggleGrabInteractions = new("jigglegrabinteractions", new BasisPlatformDefault<bool>(true));
+        public static BasisSettingsBinding<bool> ContactsFromOthers = new("contactsfromothers", new BasisPlatformDefault<bool>(true));
+        public static BasisSettingsBinding<bool> BodyHaptics = new("bodyhaptics", new BasisPlatformDefault<bool>(false));
+        public static BasisSettingsBinding<bool> BodyHapticsFromOthers = new("bodyhapticsfromothers", new BasisPlatformDefault<bool>(true));
+        public static BasisSettingsBinding<bool> BodyHapticsFromSelf = new("bodyhapticsfromself", new BasisPlatformDefault<bool>(false));
+        public static BasisSettingsBinding<float> BodyHapticsIntensity = new("bodyhapticsintensity", new BasisPlatformDefault<float>(1f));
         public static BasisSettingsBinding<bool> UIHaptics = new("uihaptics", new BasisPlatformDefault<bool>(false));
         public static BasisSettingsBinding<float> UIClickPressThreshold = new("uiclickpressthreshold", new BasisPlatformDefault<float>(0.5f));
         public static BasisSettingsBinding<float> UIClickReleaseThreshold = new("uiclickreleasethreshold", new BasisPlatformDefault<float>(0.4f));
@@ -1336,8 +1363,8 @@ namespace Basis.BasisUI
         public const string DesktopInputInVR_Adaptive = "Adaptive";
         public const string DesktopInputInVR_AlwaysOn = "Always On";
         public const string DesktopInputInVR_Off = "Off";
-        // Letting go of movement coasts to a stop. Desktop only by default: in VR an uncommanded glide moves the view with nothing matching it in the inner ear.
-        public static BasisSettingsBinding<string> MovementSettle = new("movementsettle", new BasisPlatformDefault<string>(MovementSettle_DesktopOnly));
+        // Letting go of movement coasts to a stop. Off by default: in VR an uncommanded glide moves the view with nothing matching it in the inner ear.
+        public static BasisSettingsBinding<string> MovementSettle = new("movementsettle", new BasisPlatformDefault<string>(MovementSettle_Off));
         public static BasisSettingsBinding<float> MovementSettleTime = new("movementsettletime", new BasisPlatformDefault<float>(0.35f));
         public const string MovementSettle_Off = "Off";
         public const string MovementSettle_DesktopOnly = "Desktop Only";
@@ -1380,6 +1407,7 @@ namespace Basis.BasisUI
         public static BasisSettingsBinding<float> RaycastLineWidth = new("raycastlinewidth", new BasisPlatformDefault<float>(1f));
         public static BasisSettingsBinding<string> RaycastLineColor = new("raycastlinecolor", new BasisPlatformDefault<string>(""));
         public static BasisSettingsBinding<string> HighlightColor = new("highlightcolor", new BasisPlatformDefault<string>(""));
+        public static BasisSettingsBinding<string> FavouriteSettings = new("favouritesettings", new BasisPlatformDefault<string>(""));
         public static BasisSettingsBinding<string> PickupLineColor = new("pickuplinecolor", new BasisPlatformDefault<string>(""));
 
         // ---------------- GLOBAL ONE EURO PARAMS ----------------
@@ -1883,6 +1911,9 @@ namespace Basis.BasisUI
         public static BasisSettingsBinding<float> FBIKArmSwivelSmoothTime = new("fbikarmswivelsmoothtime", new BasisPlatformDefault<float>(0.08f));
         public static BasisSettingsBinding<float> FBIKArmSwivelMaxRate = new("fbikarmswivelmaxrate", new BasisPlatformDefault<float>(720f));
 
+        public static BasisSettingsBinding<float> FBIKElbowReachSoftness = new("fbikelbowreachsoftness", new BasisPlatformDefault<float>(0.2f));
+        public static BasisSettingsBinding<float> FBIKKneeReachSoftness = new("fbikkneereachsoftness", new BasisPlatformDefault<float>(0.1f));
+
         // How much of a look-UP's lever swing to REMOVE, when the torso is estimated by re-attaching the T-pose
         // head->neck lever to the head (BasisNeckCueCore -- the virtual spine's neck bone). Swinging that lever
         // by the WHOLE gaze assumes a nod pivots at the neck bone; cervical extension is short and a look-up is
@@ -1994,10 +2025,17 @@ namespace Basis.BasisUI
         // The two knobs above are consulted ONLY when this is off.
         public static BasisSettingsBinding<bool> VSpinePostureModel = new("vspineposturemodel", new BasisPlatformDefault<bool>(true));
 
-        // Torso yaw "play": degrees the head can turn freely before it starts dragging the synthesized
-        // chest/spine/hips along with it. Past this, the torso stays exactly this far behind the head.
+        // Torso yaw "play": the hard limit. Past this many degrees of head turn the synthesized
+        // chest/spine/hips are dragged rigidly so they stay exactly this far behind the head.
         // Applies to desktop and VR alike. 0 = torso follows the head immediately.
-        public static BasisSettingsBinding<float> VSpineTorsoYawDeadzoneDeg = new("vspinetorsoyawdeadzonedeg", new BasisPlatformDefault<float>(45f));
+        public static BasisSettingsBinding<float> VSpineTorsoYawDeadzoneDeg = new("vspinetorsoyawdeadzonedeg", new BasisPlatformDefault<float>(50f));
+
+        // Torso yaw soft zone: past this many degrees (but before the hard limit above) the torso starts
+        // easing toward the head, settling this far behind it. Set it at or above the hard limit to disable.
+        public static BasisSettingsBinding<float> VSpineTorsoYawSoftZoneDeg = new("vspinetorsoyawsoftzonedeg", new BasisPlatformDefault<float>(35f));
+
+        // How quickly the torso eases inside the soft band (same speed scale as the rotation speeds).
+        public static BasisSettingsBinding<float> VSpineTorsoYawSoftFollowSpeed = new("vspinetorsoyawsoftfollowspeed", new BasisPlatformDefault<float>(3f));
 
         // How quickly the torso eases back to face the head while locomoting (slerp dt scaling, like
         // the rotation speeds). Lower = softer, higher = snappier.
@@ -2017,6 +2055,7 @@ namespace Basis.BasisUI
         // ("vive_tracker_waist", ...). Off by default: most people never set those roles (or
         // leave stale ones), and a wrong announced role is forced with no geometric check.
         public static BasisSettingsBinding<bool> TrustSteamVRRoles = new("trackerlinking_truststeamvrroles", new BasisPlatformDefault<bool>(false));
+        public static BasisSettingsBinding<bool> SteamVRNewestSdk = new("steamvr_newestsdk", new BasisPlatformDefault<bool>(false));
         // Drop the trackers hand-tracking software publishes (HANDL, VRLINKQ_Hand_Left, ...) from
         // full-body calibration — see BasisIgnoredCalibrationTrackers. Off by default: the match is
         // on device name alone, so a real body tracker that happens to share one of those names
@@ -2217,6 +2256,19 @@ namespace Basis.BasisUI
         /// </summary>
         public static BasisSettingsBinding<string> Language = new("basislanguage", new BasisPlatformDefault<string>(string.Empty));
 
+        private static void ApplyContactSettings()
+        {
+            Basis.Scripts.Contacts.BasisContactSystem.ContactsFromOthers = ContactsFromOthers.RawValue;
+            Basis.Scripts.Contacts.BasisBodyHaptics.FromOthers = BodyHapticsFromOthers.RawValue;
+            Basis.Scripts.Contacts.BasisBodyHaptics.FromSelf = BodyHapticsFromSelf.RawValue;
+            Basis.Scripts.Contacts.BasisBodyHaptics.IntensityCap = BodyHapticsIntensity.RawValue;
+            Basis.Scripts.Contacts.BasisBodyHaptics.SetEnabled(BodyHaptics.RawValue);
+        }
+
+        private static void ContactSettingChanged(bool value) => ApplyContactSettings();
+
+        private static void ContactIntensityChanged(float value) => ApplyContactSettings();
+
         public static void LoadAll()
         {
             // Localization
@@ -2323,6 +2375,7 @@ namespace Basis.BasisUI
             StatedBodyHeight.LoadBindingValue();
             SitStand.LoadBindingValue();
             EnableFBT.LoadBindingValue();
+            RememberFullBodyCalibration.LoadBindingValue();
             TrackerVisuals.LoadBindingValue();
             EnableOSC.LoadBindingValue();
             EnableFaceTracking.LoadBindingValue();
@@ -2361,15 +2414,22 @@ namespace Basis.BasisUI
             QualityLevel.LoadBindingValue();
             ShadowQuality.LoadBindingValue();
             HDRSupport.LoadBindingValue();
+            OpaqueDownsampling.LoadBindingValue();
             Antialiasing.LoadBindingValue();
             UpscalerQuality.LoadBindingValue();
             UpscalerSharpness.LoadBindingValue();
             DlssModel.LoadBindingValue();
             DevVariableRateShading.LoadBindingValue();
+            DevGenericInputNames.LoadBindingValue();
             DevVariableRateShadingDesktop.LoadBindingValue();
             DevGiDebugView.LoadBindingValue();
             VrsFovealInnerRadius.LoadBindingValue();
             VrsFovealOuterRadius.LoadBindingValue();
+            VrsContentAdaptive.LoadBindingValue();
+            GazeFoveateReflections.LoadBindingValue();
+            GazeFoveateFog.LoadBindingValue();
+            GazeFoveateGI.LoadBindingValue();
+            GazeFoveateRayTracedGI.LoadBindingValue();
             UseBloomOverride.LoadBindingValue();
             BloomIntensity.LoadBindingValue();
             UseVolumetricFogOverride.LoadBindingValue();
@@ -2392,18 +2452,21 @@ namespace Basis.BasisUI
             UseGlobalIllumination.LoadBindingValue();
             GlobalIlluminationSolution.LoadBindingValue();
             GlobalIlluminationMode.LoadBindingValue();
-            GlobalIlluminationPreset.LoadBindingValue();
             GlobalIlluminationSkinnedMeshes.LoadBindingValue();
             GlobalIlluminationQuality.LoadBindingValue();
             GlobalIlluminationResolution.LoadBindingValue();
             GlobalIlluminationFallback.LoadBindingValue();
+            GlobalIlluminationPathTracerBackend.LoadBindingValue();
+            GlobalIlluminationPathTracerGpu.LoadBindingValue();
+            GlobalIlluminationPathTracerInProcess.LoadBindingValue();
+            GlobalIlluminationPathTracerRays.LoadBindingValue();
+            GlobalIlluminationPathTracerAvatarRays.LoadBindingValue();
             GlobalIlluminationIgnoreBakedEmission.LoadBindingValue();
             GlobalIlluminationLightmappedReceive.LoadBindingValue();
             GlobalIlluminationIntensity.LoadBindingValue();
             GlobalIlluminationSaturation.LoadBindingValue();
             GlobalIlluminationObscurance.LoadBindingValue();
             GlobalIlluminationRayLength.LoadBindingValue();
-            GlobalIlluminationBounceFeedback.LoadBindingValue();
             GlobalIlluminationCascadeOverride.LoadBindingValue();
             GlobalIlluminationCascadeCount.LoadBindingValue();
             GlobalIlluminationCascadeSpacing.LoadBindingValue();
@@ -2412,7 +2475,6 @@ namespace Basis.BasisUI
             GlobalIlluminationWorldSpace.LoadBindingValue();
             GlobalIlluminationWorldLevels.LoadBindingValue();
             GlobalIlluminationWorldVoxelSize.LoadBindingValue();
-            GlobalIlluminationSmoothing.LoadBindingValue();
             GlobalIlluminationTemporalResponse.LoadBindingValue();
             GlobalIlluminationTemporalFilter.LoadBindingValue();
             GlobalIlluminationWideBlur.LoadBindingValue();
@@ -2725,6 +2787,22 @@ namespace Basis.BasisUI
                     Basis.Scripts.BasisSdk.Interactions.BasisJiggleGrabDriver.ReleaseLocalGrabs();
                 }
             };
+            ContactsFromOthers.LoadBindingValue();
+            BodyHaptics.LoadBindingValue();
+            BodyHapticsFromOthers.LoadBindingValue();
+            BodyHapticsFromSelf.LoadBindingValue();
+            BodyHapticsIntensity.LoadBindingValue();
+            ApplyContactSettings();
+            ContactsFromOthers.OnChanged -= ContactSettingChanged;
+            ContactsFromOthers.OnChanged += ContactSettingChanged;
+            BodyHaptics.OnChanged -= ContactSettingChanged;
+            BodyHaptics.OnChanged += ContactSettingChanged;
+            BodyHapticsFromOthers.OnChanged -= ContactSettingChanged;
+            BodyHapticsFromOthers.OnChanged += ContactSettingChanged;
+            BodyHapticsFromSelf.OnChanged -= ContactSettingChanged;
+            BodyHapticsFromSelf.OnChanged += ContactSettingChanged;
+            BodyHapticsIntensity.OnChanged -= ContactIntensityChanged;
+            BodyHapticsIntensity.OnChanged += ContactIntensityChanged;
             UIHaptics.LoadBindingValue();
             UIClickPressThreshold.LoadBindingValue();
             UIClickReleaseThreshold.LoadBindingValue();
@@ -2901,6 +2979,8 @@ namespace Basis.BasisUI
             FBIKShoulderTrackerBlend.LoadBindingValue();
             FBIKArmSwivelSmoothTime.LoadBindingValue();
             FBIKArmSwivelMaxRate.LoadBindingValue();
+            FBIKElbowReachSoftness.LoadBindingValue();
+            FBIKKneeReachSoftness.LoadBindingValue();
             FBIKBodyFit.LoadBindingValue();
             FBIKJobLocomotion.LoadBindingValue();
             FBIKBodyFitMaxDeviation.LoadBindingValue();
@@ -2925,12 +3005,15 @@ namespace Basis.BasisUI
             VSpineHipsMaxDropMeters.LoadBindingValue();
             VSpinePostureModel.LoadBindingValue();
             VSpineTorsoYawDeadzoneDeg.LoadBindingValue();
+            VSpineTorsoYawSoftZoneDeg.LoadBindingValue();
+            VSpineTorsoYawSoftFollowSpeed.LoadBindingValue();
             VSpineTorsoYawBlendSpeed.LoadBindingValue();
 
             // Tracker pairing
             TrackerLinkingAdvancedVisible.LoadBindingValue();
             TrackerLinkingConnectorVisible.LoadBindingValue();
             TrustSteamVRRoles.LoadBindingValue();
+            SteamVRNewestSdk.LoadBindingValue();
             IgnoreHandTrackingDevices.LoadBindingValue();
             PairingSurprisePenalty.LoadBindingValue();
             PairingSurpriseClamp.LoadBindingValue();
@@ -3037,6 +3120,7 @@ namespace Basis.BasisUI
             RaycastLineWidth.LoadBindingValue();
             RaycastLineColor.LoadBindingValue();
             HighlightColor.LoadBindingValue();
+            FavouriteSettings.LoadBindingValue();
             PickupLineColor.LoadBindingValue();
             PerformanceBarDetailed.LoadBindingValue();
             GraphicsApi.LoadBindingValue();

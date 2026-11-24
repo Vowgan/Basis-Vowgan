@@ -223,12 +223,140 @@
       "value": "Download and play video and audio clips other players share. When off, new clips are ignored and clips already here stay."
     },
     {
+      "key": "mediaClip.panel.keptBy",
+      "value": "Kept by {0} after {1} left"
+    },
+    {
+      "key": "mediaClip.panel.keptByYou",
+      "value": "You keep this now that {0} has left"
+    },
+    {
+      "key": "mediaClip.panel.adoptFailed",
+      "value": "Could not take this over ({0}), so new arrivals will not get it"
+    },
+    {
+      "key": "mediaClip.panel.adoptFailed.missingFile",
+      "value": "the file is no longer here"
+    },
+    {
+      "key": "settings.media.clips.persistence",
+      "value": "Media Persistence"
+    },
+    {
+      "key": "settings.media.clips.persistence.tooltip",
+      "value": "Leave the images and video or audio clips you shared behind when you leave. Another player takes them over and they stay until everyone has left. When off, they leave with you."
+    },
+    {
       "key": "settings.media.clips.volume",
       "value": "Shared clip volume"
     },
     {
       "key": "settings.media.clips.volume.tooltip",
       "value": "Starting volume for each shared clip. The volume slider under a clip changes that clip for you only."
+    },
+    {
+      "key": "mediaPlayer.web.unsupportedTransport",
+      "value": "This kind of stream (RTSP, RIST, SRT and similar) cannot be played in the web player. Use an http(s) video, an HLS playlist or a WHEP stream, or watch in the desktop app."
+    },
+    {
+      "key": "mediaPlayer.web.localFile",
+      "value": "Files on this computer cannot be opened by address in the web player."
+    },
+    {
+      "key": "mediaPlayer.web.localAddress",
+      "value": "This video is on a local network address, which the web player does not open."
+    },
+    {
+      "key": "mediaPlayer.web.cors",
+      "value": "The server hosting this video does not allow it to be shown in the web player (it sends no CORS headers). The host has to allow cross-origin requests, or you can watch in the desktop app."
+    },
+    {
+      "key": "mediaPlayer.web.network",
+      "value": "The video could not be loaded. Check the address and your connection."
+    },
+    {
+      "key": "mediaPlayer.web.format",
+      "value": "This browser cannot play this video format."
+    },
+    {
+      "key": "mediaPlayer.web.decode",
+      "value": "This browser could not decode the video."
+    },
+    {
+      "key": "mediaPlayer.web.hls",
+      "value": "This browser cannot play HLS streams."
+    },
+    {
+      "key": "mediaPlaylist.owned",
+      "value": "{0}'s playlist"
+    },
+    {
+      "key": "mediaPlaylist.count",
+      "value": "{0} of {1} clips"
+    },
+    {
+      "key": "mediaPlaylist.countOne",
+      "value": "1 clip"
+    },
+    {
+      "key": "mediaPlaylist.insert",
+      "value": "Insert"
+    },
+    {
+      "key": "mediaPlaylist.insertRelease",
+      "value": "Let go to add"
+    },
+    {
+      "key": "mediaPlaylist.insertHint",
+      "value": "Drag a shared video or audio clip onto this button"
+    },
+    {
+      "key": "mediaPlaylist.insertReleaseHint",
+      "value": "It goes to the end of the playlist"
+    },
+    {
+      "key": "mediaPlaylist.insertHelp",
+      "value": "Pick up a shared video or audio clip and let go of it over this button."
+    },
+    {
+      "key": "mediaPlaylist.full",
+      "value": "This playlist is full ({0} clips)."
+    },
+    {
+      "key": "mediaPlaylist.empty",
+      "value": "The playlist is empty. Drop a video or audio clip on Insert to add it."
+    },
+    {
+      "key": "mediaPlaylist.repeatOn",
+      "value": "Repeat on"
+    },
+    {
+      "key": "mediaPlaylist.repeatOff",
+      "value": "Repeat off"
+    },
+    {
+      "key": "mediaPlaylist.nowPlaying",
+      "value": "{0}/{1} · {2}"
+    },
+    {
+      "key": "mediaPlaylist.nothingPlaying",
+      "value": "Nothing playing"
+    },
+    {
+      "key": "mediaPlaylist.pressPlay",
+      "value": "Press play to start the playlist"
+    },
+    {
+      "key": "mediaPlaylist.finished",
+      "value": "Reached the end of the playlist"
+    },
+    {
+      "key": "mediaPlaylist.queued",
+      "value": "Downloads before it plays"
+    },
+    {
+      "key": "mediaPlaylist.unavailable",
+      "value": "No longer shared"
     }
   ]
 }

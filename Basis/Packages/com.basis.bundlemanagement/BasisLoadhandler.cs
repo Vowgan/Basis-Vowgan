@@ -19,6 +19,7 @@ public static partial class BasisLoadHandler
     public static ConcurrentDictionary<string, BasisTrackedBundleWrapper> LoadedBundles = new ConcurrentDictionary<string, BasisTrackedBundleWrapper>();
     public static ConcurrentDictionary<string, BasisBEEExtensionMeta> OnDiscData = new ConcurrentDictionary<string, BasisBEEExtensionMeta>();
     public static SemaphoreSlim _initSemaphore = new SemaphoreSlim(1, 1);
+    private static readonly Dictionary<string, Dictionary<string, BasisBEEExtensionMeta>> discInfoByUrl = new Dictionary<string, Dictionary<string, BasisBEEExtensionMeta>>(StringComparer.Ordinal);
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static async void Initialization()
     {
@@ -191,9 +192,10 @@ public static partial class BasisLoadHandler
             }
         }
     }
-    public static async Task<GameObject> LoadGameObjectBundle(GameObject DisabledGameobject,BasisLoadableBundle loadableBundle, bool useContentRemoval, BasisProgressReport report, CancellationToken cancellationToken, Vector3 Position, Quaternion Rotation, Vector3 Scale, bool ModifyScale, Selector Selector, Transform Parent = null, bool DestroyColliders = false,bool ChangeColidersToCorrectLayer = false, long MaxDownloadSizeInMB = 4L * 1024 * 1024 * 1024, List<BasisHeadChop.HeadChopTarget> HarvestedHeadChop = null)
+    public static async Task<GameObject> LoadGameObjectBundle(GameObject DisabledGameobject,BasisLoadableBundle loadableBundle, bool useContentRemoval, BasisProgressReport report, CancellationToken cancellationToken, Vector3 Position, Quaternion Rotation, Vector3 Scale, bool ModifyScale, Selector Selector, Transform Parent = null, bool DestroyColliders = false,bool ChangeColidersToCorrectLayer = false, long MaxDownloadSizeInMB = 4L * 1024 * 1024 * 1024, List<BasisHeadChop.HeadChopTarget> HarvestedHeadChop = null, int RendererLayer = -1)
     {
         await EnsureInitializationComplete();
+        await BasisBeeKeyGrant.EnsureResolvedAsync(loadableBundle, cancellationToken);
 
         string Key = GetBundleKey(loadableBundle);
         if (LoadedBundles.TryGetValue(Key, out BasisTrackedBundleWrapper wrapper))
@@ -226,7 +228,7 @@ public static partial class BasisLoadHandler
                     // ensure the bundle connector is updated from the wrapper
                     loadableBundle.BasisBundleConnector = wrapper.LoadableBundle.BasisBundleConnector;
 
-                    GameObject result = await BasisBundleLoadAsset.LoadFromWrapper(DisabledGameobject,wrapper, useContentRemoval, Position, Rotation, ModifyScale, Scale, Selector, Parent, DestroyColliders, ChangeColidersToCorrectLayer, HarvestedHeadChop);
+                    GameObject result = await BasisBundleLoadAsset.LoadFromWrapper(DisabledGameobject,wrapper, useContentRemoval, Position, Rotation, ModifyScale, Scale, Selector, Parent, DestroyColliders, ChangeColidersToCorrectLayer, HarvestedHeadChop, RendererLayer);
                     if (result == null)
                     {
                         wrapper.DeIncrement();
@@ -245,7 +247,7 @@ public static partial class BasisLoadHandler
             }
         }
 
-        return await HandleFirstBundleLoad(DisabledGameobject,loadableBundle, useContentRemoval, report, cancellationToken, Position, Rotation, Scale, ModifyScale, Selector, Parent, DestroyColliders, ChangeColidersToCorrectLayer, MaxDownloadSizeInMB, HarvestedHeadChop);
+        return await HandleFirstBundleLoad(DisabledGameobject,loadableBundle, useContentRemoval, report, cancellationToken, Position, Rotation, Scale, ModifyScale, Selector, Parent, DestroyColliders, ChangeColidersToCorrectLayer, MaxDownloadSizeInMB, HarvestedHeadChop, RendererLayer);
     }
     public static async Task<Scene> LoadSceneBundle(bool makeActiveScene, BasisLoadableBundle loadableBundle, BasisProgressReport report, CancellationToken cancellationToken, long MaxDownloadSizeInMB = 4L * 1024 * 1024 * 1024)
     {
@@ -287,6 +289,7 @@ public static partial class BasisLoadHandler
     private static async Task<Scene> LoadSceneBundleStaged(bool makeActiveScene, BasisLoadableBundle loadableBundle, BasisProgressReport fetch, BasisProgressReport activate, CancellationToken cancellationToken, long MaxDownloadSizeInMB)
     {
         await EnsureInitializationComplete();
+        await BasisBeeKeyGrant.EnsureResolvedAsync(loadableBundle, cancellationToken);
 
         string Key = GetBundleKey(loadableBundle);
         if (LoadedBundles.TryGetValue(Key, out BasisTrackedBundleWrapper wrapper) && wrapper.IsUnloaded)
@@ -387,7 +390,7 @@ public static partial class BasisLoadHandler
         }
     }
 
-    private static async Task<GameObject> HandleFirstBundleLoad(GameObject DisabledGameobject,BasisLoadableBundle loadableBundle, bool useContentRemoval, BasisProgressReport report, CancellationToken cancellationToken, Vector3 Position, Quaternion Rotation, Vector3 Scale, bool ModifyScale, Selector Selector, Transform Parent = null, bool DestroyColliders = false, bool ChangeColidersToCorrectLayer = false, long MaxDownloadSizeInMB = 4L * 1024 * 1024 * 1024, List<BasisHeadChop.HeadChopTarget> HarvestedHeadChop = null)
+    private static async Task<GameObject> HandleFirstBundleLoad(GameObject DisabledGameobject,BasisLoadableBundle loadableBundle, bool useContentRemoval, BasisProgressReport report, CancellationToken cancellationToken, Vector3 Position, Quaternion Rotation, Vector3 Scale, bool ModifyScale, Selector Selector, Transform Parent = null, bool DestroyColliders = false, bool ChangeColidersToCorrectLayer = false, long MaxDownloadSizeInMB = 4L * 1024 * 1024 * 1024, List<BasisHeadChop.HeadChopTarget> HarvestedHeadChop = null, int RendererLayer = -1)
     {
         string Key = GetBundleKey(loadableBundle);
         BasisTrackedBundleWrapper wrapper = new BasisTrackedBundleWrapper
@@ -414,7 +417,7 @@ public static partial class BasisLoadHandler
         try
         {
             await BasisBeeManagement.HandleBundleAndMetaLoading(wrapper, report, cancellationToken, MaxDownloadSizeInMB);
-            GameObject result = await BasisBundleLoadAsset.LoadFromWrapper(DisabledGameobject, wrapper, useContentRemoval, Position, Rotation, ModifyScale, Scale, Selector, Parent, DestroyColliders, ChangeColidersToCorrectLayer, HarvestedHeadChop);
+            GameObject result = await BasisBundleLoadAsset.LoadFromWrapper(DisabledGameobject, wrapper, useContentRemoval, Position, Rotation, ModifyScale, Scale, Selector, Parent, DestroyColliders, ChangeColidersToCorrectLayer, HarvestedHeadChop, RendererLayer);
             if (result == null)
             {
                 wrapper.DeIncrement();
@@ -539,56 +542,127 @@ public static partial class BasisLoadHandler
 
     private static bool TryResolveStoredBeePath(BasisBEEExtensionMeta discInfo, out string beePath)
     {
-        beePath = discInfo.StoredLocal.DownloadedBeeFileLocation;
-        if (!string.IsNullOrWhiteSpace(beePath) && File.Exists(beePath))
+        if (TryResolveRecordedCachePath(discInfo.StoredLocal.DownloadedBeeFileLocation, out beePath))
         {
+            discInfo.StoredLocal.DownloadedBeeFileLocation = beePath;
             return true;
         }
-
-        if (!string.IsNullOrWhiteSpace(discInfo.UniqueVersion))
-        {
-            string platformAwarePath = BasisIOManagement.GetBeeCacheFilePath(discInfo.UniqueVersion, discInfo.DownloadedPlatform);
-            if (File.Exists(platformAwarePath))
-            {
-                discInfo.StoredLocal.DownloadedBeeFileLocation = platformAwarePath;
-                beePath = platformAwarePath;
-                return true;
-            }
-
-            string legacyPath = BasisIOManagement.GetLegacyBeeCacheFilePath(discInfo.UniqueVersion);
-            if (File.Exists(legacyPath))
-            {
-                discInfo.StoredLocal.DownloadedBeeFileLocation = legacyPath;
-                beePath = legacyPath;
-                return true;
-            }
-        }
-
-        beePath = null;
         return false;
     }
 
     private static bool TryResolveStoredConnectorPath(BasisBEEExtensionMeta discInfo, out string connectorPath)
     {
-        connectorPath = discInfo.StoredLocal.DownloadedConnectorFileLocation;
-        if (!string.IsNullOrWhiteSpace(connectorPath) && File.Exists(connectorPath))
+        if (TryResolveRecordedCachePath(discInfo.StoredLocal.DownloadedConnectorFileLocation, out connectorPath))
         {
+            discInfo.StoredLocal.DownloadedConnectorFileLocation = connectorPath;
             return true;
         }
+        return false;
+    }
 
-        if (!string.IsNullOrWhiteSpace(discInfo.UniqueVersion))
+    public static bool TryResolveRecordedCachePath(string recordedPath, out string path)
+    {
+        path = null;
+        if (string.IsNullOrWhiteSpace(recordedPath)) return false;
+        if (File.Exists(recordedPath))
         {
-            string platformAwarePath = BasisIOManagement.GetConnectorCacheFilePath(discInfo.UniqueVersion, discInfo.DownloadedPlatform);
-            if (File.Exists(platformAwarePath))
+            path = recordedPath;
+            return true;
+        }
+        string name;
+        try
+        {
+            name = Path.GetFileName(recordedPath);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        string moved = Path.Combine(BasisIOManagement.GenerateFolderPath(BasisBeeConstants.AssetBundlesFolder), name);
+        if (!File.Exists(moved)) return false;
+        path = moved;
+        return true;
+    }
+
+    public static BasisBEEExtensionMeta MigrateToSourceScopedFiles(string loadedFromMetaPath, BasisBEEExtensionMeta discInfo)
+    {
+        if (discInfo == null || !BasisIOManagement.TryGetMetaCacheFilePath(discInfo, out string scopedMetaPath)) return discInfo;
+        if (string.Equals(Path.GetFullPath(loadedFromMetaPath), Path.GetFullPath(scopedMetaPath), StringComparison.OrdinalIgnoreCase)) return discInfo;
+        string url = discInfo.StoredRemote.RemoteBeeFileLocation;
+        try
+        {
+            discInfo.StoredLocal ??= new BasisStoredEncryptedBundle();
+            discInfo.StoredLocal.DownloadedBeeFileLocation = MoveIntoScopedName(discInfo.StoredLocal.DownloadedBeeFileLocation, BasisIOManagement.GetBeeCacheFilePath(url, discInfo.UniqueVersion, discInfo.DownloadedPlatform));
+            discInfo.StoredLocal.DownloadedConnectorFileLocation = MoveIntoScopedName(discInfo.StoredLocal.DownloadedConnectorFileLocation, BasisIOManagement.GetConnectorCacheFilePath(url, discInfo.UniqueVersion, discInfo.DownloadedPlatform));
+            byte[] serialized = BasisSerialization.SerializeValue(discInfo);
+            File.WriteAllBytes(scopedMetaPath, serialized);
+            File.Delete(loadedFromMetaPath);
+            BasisDebug.Log($"Moved cached content for {url} to source-scoped files.", BasisDebug.LogTag.Event);
+        }
+        catch (Exception ex)
+        {
+            BasisDebug.LogWarning($"Could not move cached content for {url} to source-scoped files: {ex.Message}", BasisDebug.LogTag.Event);
+        }
+        return discInfo;
+    }
+
+    private static string MoveIntoScopedName(string recordedPath, string scopedPath)
+    {
+        if (!TryResolveRecordedCachePath(recordedPath, out string current)) return recordedPath;
+        string cacheFolder = Path.GetFullPath(BasisIOManagement.GenerateFolderPath(BasisBeeConstants.AssetBundlesFolder));
+        string currentFull = Path.GetFullPath(current);
+        if (!string.Equals(Path.GetDirectoryName(currentFull), cacheFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) return current;
+        if (string.Equals(currentFull, Path.GetFullPath(scopedPath), StringComparison.OrdinalIgnoreCase)) return scopedPath;
+        if (File.Exists(scopedPath)) File.Delete(scopedPath);
+        File.Move(current, scopedPath);
+        return scopedPath;
+    }
+
+    private static void DeleteMetaIfOwnedBy(string metaPath, string canonicalUrl)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(metaPath) || !File.Exists(metaPath)) return;
+            BasisBEEExtensionMeta existing = BasisSerialization.DeserializeValue<BasisBEEExtensionMeta>(File.ReadAllBytes(metaPath));
+            if (BasisIOManagement.CanonicalizeRemoteUrl(existing?.StoredRemote?.RemoteBeeFileLocation) == canonicalUrl) File.Delete(metaPath);
+        }
+        catch (Exception ex)
+        {
+            BasisDebug.LogWarning($"Could not check old cache meta {Path.GetFileName(metaPath)}: {ex.Message}", BasisDebug.LogTag.Event);
+        }
+    }
+
+    public static int SweepUnreferencedCacheFiles(DateTime olderThanUtc)
+    {
+        string folder = BasisIOManagement.GenerateFolderPath(BasisBeeConstants.AssetBundlesFolder);
+        if (!Directory.Exists(folder)) return 0;
+        HashSet<string> referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (BasisBEEExtensionMeta meta in OnDiscData.Values)
+        {
+            if (meta?.StoredLocal == null) continue;
+            if (TryResolveRecordedCachePath(meta.StoredLocal.DownloadedBeeFileLocation, out string bee)) referenced.Add(Path.GetFullPath(bee));
+            if (TryResolveRecordedCachePath(meta.StoredLocal.DownloadedConnectorFileLocation, out string connector)) referenced.Add(Path.GetFullPath(connector));
+        }
+        int removed = 0;
+        foreach (string file in Directory.GetFiles(folder))
+        {
+            string extension = Path.GetExtension(file);
+            if (!string.Equals(extension, BasisBeeConstants.BasisEncryptedExtension, StringComparison.OrdinalIgnoreCase) && !string.Equals(extension, BasisBeeConstants.BasisConnectorExtension, StringComparison.OrdinalIgnoreCase)) continue;
+            if (referenced.Contains(Path.GetFullPath(file))) continue;
+            try
             {
-                discInfo.StoredLocal.DownloadedConnectorFileLocation = platformAwarePath;
-                connectorPath = platformAwarePath;
-                return true;
+                if (File.GetLastWriteTimeUtc(file) >= olderThanUtc) continue;
+                File.Delete(file);
+                removed++;
+            }
+            catch (Exception ex)
+            {
+                BasisDebug.LogWarning($"Could not remove unreferenced cache file {Path.GetFileName(file)}: {ex.Message}", BasisDebug.LogTag.Event);
             }
         }
-
-        connectorPath = null;
-        return false;
+        if (removed > 0) BasisDebug.Log($"Removed {removed} cached files no entry refers to.", BasisDebug.LogTag.Event);
+        return removed;
     }
 
     private static bool HasAnyCachedPayload(BasisBEEExtensionMeta discInfo)
@@ -619,6 +693,7 @@ public static partial class BasisLoadHandler
                 {
                     continue;
                 }
+                discInfo = MigrateToSourceScopedFiles(file, discInfo);
 
                 OnDiscData[GetDiscInfoKey(discInfo.StoredRemote.RemoteBeeFileLocation, discInfo.DownloadedPlatform)] = discInfo;
 
@@ -653,14 +728,64 @@ public static partial class BasisLoadHandler
         return false;
     }
 
+    private static void IndexDiscInfo(BasisBEEExtensionMeta discInfo)
+    {
+        string url = BasisIOManagement.CanonicalizeRemoteUrl(discInfo?.StoredRemote?.RemoteBeeFileLocation);
+        if (url.Length == 0) return;
+        string version = $"{discInfo.DownloadedPlatform}|{discInfo.UniqueVersion}";
+        lock (discInfoByUrl)
+        {
+            if (!discInfoByUrl.TryGetValue(url, out Dictionary<string, BasisBEEExtensionMeta> versions))
+            {
+                versions = new Dictionary<string, BasisBEEExtensionMeta>(StringComparer.Ordinal);
+                discInfoByUrl[url] = versions;
+            }
+            versions[version] = discInfo;
+        }
+    }
+
+    private static bool TryFindIndexedDiscInfo(string metaUrl, out BasisBEEExtensionMeta info)
+    {
+        info = null;
+        string canonicalUrl = BasisIOManagement.CanonicalizeRemoteUrl(metaUrl);
+        BasisBEEExtensionMeta[] candidates;
+        lock (discInfoByUrl)
+        {
+            if (!discInfoByUrl.TryGetValue(canonicalUrl, out Dictionary<string, BasisBEEExtensionMeta> versions)) return false;
+            candidates = new BasisBEEExtensionMeta[versions.Count];
+            versions.Values.CopyTo(candidates, 0);
+        }
+        BasisBEEExtensionMeta legacyCandidate = null;
+        foreach (BasisBEEExtensionMeta discInfo in candidates)
+        {
+            if (!HasAnyCachedPayload(discInfo)) continue;
+            OnDiscData[GetDiscInfoKey(discInfo.StoredRemote.RemoteBeeFileLocation, discInfo.DownloadedPlatform)] = discInfo;
+            if (BasisIOManagement.CachePlatformMatchesCurrent(discInfo.DownloadedPlatform))
+            {
+                info = discInfo;
+                return true;
+            }
+            if (string.IsNullOrWhiteSpace(discInfo.DownloadedPlatform) && legacyCandidate == null) legacyCandidate = discInfo;
+        }
+        info = legacyCandidate;
+        return info != null;
+    }
+
     private static bool TryGetInMemoryDiscInfo(string MetaURL, out BasisBEEExtensionMeta info)
     {
         BasisBEEExtensionMeta legacyCandidate = null;
         string canonicalUrl = BasisIOManagement.CanonicalizeRemoteUrl(MetaURL);
-
-        foreach (var discInfo in OnDiscData.Values)
+        if (OnDiscData.TryGetValue(GetDiscInfoKey(canonicalUrl, BasisIOManagement.GetCurrentCachePlatform()), out BasisBEEExtensionMeta direct) && direct?.StoredRemote != null && BasisIOManagement.CachePlatformMatchesCurrent(direct.DownloadedPlatform) && HasAnyCachedPayload(direct))
         {
-            if (BasisIOManagement.CanonicalizeRemoteUrl(discInfo.StoredRemote.RemoteBeeFileLocation) == canonicalUrl)
+            info = direct;
+            return true;
+        }
+        string keySuffix = "|" + canonicalUrl;
+
+        foreach (var pair in OnDiscData)
+        {
+            BasisBEEExtensionMeta discInfo = pair.Value;
+            if (pair.Key.EndsWith(keySuffix, StringComparison.Ordinal) && BasisIOManagement.CanonicalizeRemoteUrl(discInfo.StoredRemote.RemoteBeeFileLocation) == canonicalUrl)
             {
                 if (!string.IsNullOrWhiteSpace(discInfo.DownloadedPlatform) &&
                     !BasisIOManagement.CachePlatformMatchesCurrent(discInfo.DownloadedPlatform))
@@ -709,41 +834,33 @@ public static partial class BasisLoadHandler
         return false;
     }
 
-    public static Task<(bool found, BasisBEEExtensionMeta info)> IsMetaDataOnDiscAsync(string MetaURL)
+    public static async Task<(bool found, BasisBEEExtensionMeta info)> IsMetaDataOnDiscAsync(string MetaURL)
     {
         if (TryGetInMemoryDiscInfo(MetaURL, out BasisBEEExtensionMeta inMemory))
         {
-            return Task.FromResult((true, inMemory));
+            return (true, inMemory);
         }
-
-        return BasisTasks.Run<(bool, BasisBEEExtensionMeta)>(() =>
+        await EnsureInitializationComplete();
+        if (TryGetInMemoryDiscInfo(MetaURL, out inMemory) || TryFindIndexedDiscInfo(MetaURL, out inMemory))
         {
-            string currentPlatform = BasisIOManagement.GetCurrentCachePlatform();
-            if (TryLazyLoadDiscInfo(MetaURL, currentPlatform, out BasisBEEExtensionMeta lazyInfo))
-            {
-                return (true, lazyInfo);
-            }
-            return (false, new BasisBEEExtensionMeta());
-        });
+            return (true, inMemory);
+        }
+        return (false, new BasisBEEExtensionMeta());
     }
 
     public static async Task AddDiscInfo(BasisBEEExtensionMeta discInfo)
     {
         string discKey = GetDiscInfoKey(discInfo.StoredRemote.RemoteBeeFileLocation, discInfo.DownloadedPlatform);
         OnDiscData[discKey] = discInfo;
-        string filePath = BasisIOManagement.GetMetaCacheFilePath(discInfo.UniqueVersion, discInfo.DownloadedPlatform);
+        IndexDiscInfo(discInfo);
         byte[] serializedData = BasisSerialization.SerializeValue(discInfo);
 
         try
         {
-            if (!string.IsNullOrWhiteSpace(discInfo.UniqueVersion))
-            {
-                string legacyMetaPath = BasisIOManagement.GetLegacyMetaCacheFilePath(discInfo.UniqueVersion);
-                if (File.Exists(legacyMetaPath))
-                {
-                    File.Delete(legacyMetaPath);
-                }
-            }
+            string filePath = BasisIOManagement.GetMetaCacheFilePath(discInfo.StoredRemote.RemoteBeeFileLocation, discInfo.UniqueVersion, discInfo.DownloadedPlatform);
+            string canonicalUrl = BasisIOManagement.CanonicalizeRemoteUrl(discInfo.StoredRemote.RemoteBeeFileLocation);
+            DeleteMetaIfOwnedBy(BasisIOManagement.GetLegacyMetaCacheFilePath(discInfo.UniqueVersion), canonicalUrl);
+            DeleteMetaIfOwnedBy(BasisIOManagement.GetUnscopedMetaCacheFilePath(discInfo.UniqueVersion, discInfo.DownloadedPlatform), canonicalUrl);
             string tempPath = filePath + ".tmp";
             await BasisFiles.WriteAllBytesAsync(tempPath, serializedData);
             if (File.Exists(filePath))
@@ -778,6 +895,7 @@ public static partial class BasisLoadHandler
                 {
                     await LoadAllDiscData();
                     IsInitialized = true;
+                    _ = BasisTasks.Run(() => { try { SweepUnreferencedCacheFiles(BasisIOManagement.SessionStartUtc); } catch (Exception ex) { BasisDebug.LogWarning($"Cache sweep failed: {ex.Message}", BasisDebug.LogTag.Event); } });
                 }
             }
             finally
@@ -803,8 +921,9 @@ public static partial class BasisLoadHandler
                 try
                 {
                     byte[] fileData = await BasisFiles.ReadAllBytesAsync(file);
-                    BasisBEEExtensionMeta discInfo = BasisSerialization.DeserializeValue<BasisBEEExtensionMeta>(fileData);
+                    BasisBEEExtensionMeta discInfo = MigrateToSourceScopedFiles(file, BasisSerialization.DeserializeValue<BasisBEEExtensionMeta>(fileData));
                     OnDiscData[GetDiscInfoKey(discInfo.StoredRemote.RemoteBeeFileLocation, discInfo.DownloadedPlatform)] = discInfo;
+                    IndexDiscInfo(discInfo);
                 }
                 catch (Exception ex)
                 {

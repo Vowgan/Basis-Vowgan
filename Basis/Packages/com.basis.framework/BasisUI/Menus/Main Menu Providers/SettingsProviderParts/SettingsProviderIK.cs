@@ -41,6 +41,51 @@ public static partial class SettingsProviderIK
         "settings.bodyTracking.playspaceMover.input.menu",
     };
 
+    [NoAutoStaticsCleanup] private static readonly Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey[] PlayspaceMoverInputKeysByInput =
+    {
+        Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey.GripButton,
+        Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey.Trigger,
+        Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey.SecondaryTrigger,
+        Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey.PrimaryButtonGetState,
+        Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey.SecondaryButtonGetState,
+        Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey.Primary2DAxisClick,
+        Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey.Secondary2DAxisClick,
+        Basis.Scripts.BasisSdk.Interactions.BasisInteractableObject.BasisInputKey.SystemOrMenuButton,
+    };
+
+    // Options read as the controller's own names (A Button, Grip) for the chosen hand. Two options can land on
+    // the same control (Grip and Secondary Trigger are both the grip on OpenXR), so those keep the generic name too.
+    private static void AssignPlayspaceMoverInputEntries(PanelDropdown dropdown, string hand = null)
+    {
+        hand ??= BasisSettingsDefaults.PlayspaceMoverHand.RawValue;
+        bool left = hand != BasisLocalPlayspaceMover.HandRight, right = hand != BasisLocalPlayspaceMover.HandLeft;
+        bool generic = BasisSettingsDefaults.DevGenericInputNames.RawValue;
+        int count = PlayspaceMoverInputValues.Length;
+        var labels = new List<string>(count);
+        var runtime = new string[count];
+        for (int i = 0; i < count; i++)
+        {
+            if (!generic && BasisInputDisplayNames.TryGetHands(PlayspaceMoverInputKeysByInput[i], left, right, out string name)) { runtime[i] = name; }
+        }
+        for (int i = 0; i < count; i++)
+        {
+            string genericLabel = BasisLocalization.Get(PlayspaceMoverInputKeys[i]);
+            if (runtime[i] == null) { labels.Add(genericLabel); continue; }
+            bool shared = false;
+            for (int j = 0; j < count && !shared; j++) { shared = j != i && runtime[j] == runtime[i]; }
+            labels.Add(shared ? $"{runtime[i]} ({genericLabel})" : runtime[i]);
+        }
+        var tooltips = new List<string>(count);
+        bool anyTooltip = false;
+        for (int i = 0; i < count; i++)
+        {
+            bool found = BasisLocalization.TryGet(PlayspaceMoverInputKeys[i] + ".tooltip", out string tooltip);
+            tooltips.Add(found ? tooltip : null);
+            anyTooltip |= found;
+        }
+        dropdown.AssignEntries(new List<string>(PlayspaceMoverInputValues), labels, anyTooltip ? tooltips : null);
+    }
+
     private static PanelDropdown _boneDropdown;
 
     private static PanelToggle _uiUseCalibration;
@@ -151,9 +196,7 @@ public static partial class SettingsProviderIK
             var inputDropdown = PanelDropdown.CreateNewEntry(moverParent);
             inputDropdown.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.playspaceMover.input"));
             inputDropdown.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.playspaceMover.input.tooltip"));
-            inputDropdown.AssignLocalizedEntries(
-                new List<string>(PlayspaceMoverInputValues),
-                new List<string>(PlayspaceMoverInputKeys));
+            AssignPlayspaceMoverInputEntries(inputDropdown);
             inputDropdown.AssignBinding(BasisSettingsDefaults.PlayspaceMoverInput);
 
             var handDropdown = PanelDropdown.CreateNewEntry(moverParent);
@@ -172,10 +215,13 @@ public static partial class SettingsProviderIK
             var rotateInputDropdown = PanelDropdown.CreateNewEntry(moverParent);
             rotateInputDropdown.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.playspaceMover.rotateInput"));
             rotateInputDropdown.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.playspaceMover.rotateInput.tooltip"));
-            rotateInputDropdown.AssignLocalizedEntries(
-                new List<string>(PlayspaceMoverInputValues),
-                new List<string>(PlayspaceMoverInputKeys));
+            AssignPlayspaceMoverInputEntries(rotateInputDropdown);
             rotateInputDropdown.AssignBinding(BasisSettingsDefaults.PlayspaceMoverRotateInput);
+            handDropdown.OnValueChanged += hand =>
+            {
+                AssignPlayspaceMoverInputEntries(inputDropdown, hand);
+                AssignPlayspaceMoverInputEntries(rotateInputDropdown, hand);
+            };
 
             var scaleToggle = PanelToggle.CreateNewEntry(moverParent);
             scaleToggle.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.playspaceMover.scale"));
@@ -244,6 +290,8 @@ public static partial class SettingsProviderIK
             fbtEnabledToggle.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.fbt"));
             fbtEnabledToggle.AssignBinding(BasisSettingsDefaults.EnableFBT);
             fbtEnabledToggle.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.fbt.tooltip"));
+
+            CreateRememberCalibrationControls(trackingParent);
 
             var trackerVisualsDropdown = PanelDropdown.CreateNewEntry(trackingParent);
             trackerVisualsDropdown.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.trackerVisuals.title"));
@@ -362,6 +410,8 @@ public static partial class SettingsProviderIK
         {
             ArmSlider(armParent, "settings.bodyTracking.armSwivelSmoothTime.title", 0f, 0.3f, 3, BasisSettingsDefaults.FBIKArmSwivelSmoothTime);
             ArmSlider(armParent, "settings.bodyTracking.armSwivelMaxRate.title", 0f, 3600f, 0, BasisSettingsDefaults.FBIKArmSwivelMaxRate);
+            ArmSlider(armParent, "settings.bodyTracking.elbowReachSoftness.title", 0f, 1f, 2, BasisSettingsDefaults.FBIKElbowReachSoftness);
+            ArmSlider(armParent, "settings.bodyTracking.kneeReachSoftness.title", 0f, 1f, 2, BasisSettingsDefaults.FBIKKneeReachSoftness);
         });
 
         // ============== Body Fit ==============
@@ -402,39 +452,6 @@ public static partial class SettingsProviderIK
             strength?.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.headSwing.strength.tooltip"));
         });
 
-        // ============== Spine: Bend Distribution ==============
-        CreateCollapsibleSection(tabDesc, colliderGroup,
-            BasisLocalization.Get("settings.bodyTracking.section.spineBend.title"),
-            BasisLocalization.Get("settings.bodyTracking.section.spineBend.description"), false, bendParent =>
-        {
-            var vspineGazeSwingRemoval = PanelSlider.CreateAndBind(
-                bendParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineGazeSwingRemoval.title"), 0f, 1f, false, 2, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineGazeSwingRemoval);
-            if (vspineGazeSwingRemoval != null)
-            {
-                vspineGazeSwingRemoval.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineGazeSwingRemoval.title.tooltip"));
-            }
-
-            var neckExtensionDamp = PanelSlider.CreateAndBind(
-                bendParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.neckExtensionDamp.title"), 0f, 1f, false, 2, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.FBIKNeckExtensionDamp);
-            if (neckExtensionDamp != null)
-            {
-                neckExtensionDamp.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.neckExtensionDamp.title.tooltip"));
-            }
-
-            var neckFlexionDamp = PanelSlider.CreateAndBind(
-                bendParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.neckFlexionDamp.title"), 0f, 1f, false, 2, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.FBIKNeckFlexionDamp);
-            if (neckFlexionDamp != null)
-            {
-                neckFlexionDamp.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.neckFlexionDamp.title.tooltip"));
-            }
-        });
-
         // ============== Spine: Dynamics ==============
         CreateCollapsibleSection(tabDesc, colliderGroup,
             BasisLocalization.Get("settings.bodyTracking.section.spineDynamics.title"),
@@ -456,87 +473,6 @@ public static partial class SettingsProviderIK
             BasisLocalization.Get("settings.bodyTracking.section.virtualSpine.title"),
             BasisLocalization.Get("settings.bodyTracking.section.virtualSpine.description"), false, vspineParent =>
         {
-            var vspineChestPitch = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineChestPitchFrac.title"), 0f, 1f, false, 2, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineChestPitchFrac);
-            if (vspineChestPitch != null)
-            {
-                vspineChestPitch.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineChestPitchFrac.title.tooltip"));
-            }
-
-            var vspineChestRoll = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineChestRollFrac.title"), 0f, 1f, false, 2, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineChestRollFrac);
-            if (vspineChestRoll != null)
-            {
-                vspineChestRoll.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineChestRollFrac.title.tooltip"));
-            }
-
-            var vspineSpinePitch = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineSpinePitchFrac.title"), 0f, 1f, false, 2, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineSpinePitchFrac);
-            if (vspineSpinePitch != null)
-            {
-                vspineSpinePitch.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineSpinePitchFrac.title.tooltip"));
-            }
-
-            var vspineSpineRoll = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineSpineRollFrac.title"), 0f, 1f, false, 2, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineSpineRollFrac);
-            if (vspineSpineRoll != null)
-            {
-                vspineSpineRoll.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineSpineRollFrac.title.tooltip"));
-            }
-
-            var vspineNeckRotSpeed = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineNeckRotationSpeed.title"), 0f, 100f, false, 1, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineNeckRotationSpeed);
-            if (vspineNeckRotSpeed != null)
-            {
-                vspineNeckRotSpeed.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineNeckRotationSpeed.title.tooltip"));
-            }
-
-            var vspineChestRotSpeed = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineChestRotationSpeed.title"), 0f, 100f, false, 1, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineChestRotationSpeed);
-            if (vspineChestRotSpeed != null)
-            {
-                vspineChestRotSpeed.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineChestRotationSpeed.title.tooltip"));
-            }
-
-            var vspineSpineRotSpeed = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineSpineRotationSpeed.title"), 0f, 100f, false, 1, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineSpineRotationSpeed);
-            if (vspineSpineRotSpeed != null)
-            {
-                vspineSpineRotSpeed.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineSpineRotationSpeed.title.tooltip"));
-            }
-
-            var vspineHipsRotSpeed = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineHipsRotationSpeed.title"), 0f, 100f, false, 1, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineHipsRotationSpeed);
-            if (vspineHipsRotSpeed != null)
-            {
-                vspineHipsRotSpeed.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineHipsRotationSpeed.title.tooltip"));
-            }
-
-            var vspineHipsFwd = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineHipsForwardBias.title"), -0.1f, 0.1f, false, 3, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineHipsForwardBias);
-            if (vspineHipsFwd != null)
-            {
-                vspineHipsFwd.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineHipsForwardBias.title.tooltip"));
-            }
-
             var vspineTorsoYawDeadzone = PanelSlider.CreateAndBind(
                 vspineParent,
                 PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineTorsoYawDeadzone.title"), 0f, 90f, false, 1, ValueDisplayMode.Raw),
@@ -544,6 +480,24 @@ public static partial class SettingsProviderIK
             if (vspineTorsoYawDeadzone != null)
             {
                 vspineTorsoYawDeadzone.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineTorsoYawDeadzone.title.tooltip"));
+            }
+
+            var vspineTorsoYawSoftZone = PanelSlider.CreateAndBind(
+                vspineParent,
+                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineTorsoYawSoftZone.title"), 0f, 90f, false, 1, ValueDisplayMode.Raw),
+                BasisSettingsDefaults.VSpineTorsoYawSoftZoneDeg);
+            if (vspineTorsoYawSoftZone != null)
+            {
+                vspineTorsoYawSoftZone.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineTorsoYawSoftZone.title.tooltip"));
+            }
+
+            var vspineTorsoYawSoftFollow = PanelSlider.CreateAndBind(
+                vspineParent,
+                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineTorsoYawSoftFollow.title"), 0f, 20f, false, 1, ValueDisplayMode.Raw),
+                BasisSettingsDefaults.VSpineTorsoYawSoftFollowSpeed);
+            if (vspineTorsoYawSoftFollow != null)
+            {
+                vspineTorsoYawSoftFollow.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineTorsoYawSoftFollow.title.tooltip"));
             }
 
             var vspineTorsoYawBlend = PanelSlider.CreateAndBind(
@@ -554,42 +508,6 @@ public static partial class SettingsProviderIK
             {
                 vspineTorsoYawBlend.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineTorsoYawBlend.title.tooltip"));
             }
-
-            var vspineNodPivotEstimate = PanelToggle.CreateNewEntry(vspineParent);
-            vspineNodPivotEstimate.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.vspineNodPivotEstimate.title"));
-            vspineNodPivotEstimate.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineNodPivotEstimate.title.tooltip"));
-            vspineNodPivotEstimate.AssignBinding(BasisSettingsDefaults.VSpineNodPivotEstimate);
-
-            var vspinePostureModel = PanelToggle.CreateNewEntry(vspineParent);
-            vspinePostureModel.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.vspinePostureModel.title"));
-            vspinePostureModel.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspinePostureModel.title.tooltip"));
-            vspinePostureModel.AssignBinding(BasisSettingsDefaults.VSpinePostureModel);
-
-            var vspineHipsCompression = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineHipsCompression.title"), 0f, 1f, false, 2, ValueDisplayMode.Raw),
-                BasisSettingsDefaults.VSpineHipsCompressionStrength);
-            vspineHipsCompression?.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineHipsCompression.title.tooltip"));
-
-            var vspineHipsMaxDrop = PanelSlider.CreateAndBind(
-                vspineParent,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.vspineHipsMaxDrop.title"), 0.05f, 1f, false, 2, ValueDisplayMode.Meters),
-                BasisSettingsDefaults.VSpineHipsMaxDropMeters);
-            vspineHipsMaxDrop?.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.vspineHipsMaxDrop.title.tooltip"));
-
-            void SyncVSpineCompressionVisibility()
-            {
-                bool legacyLaw = !BasisSettingsDefaults.VSpinePostureModel.RawValue;
-                vspineHipsCompression?.Descriptor.SetActive(legacyLaw);
-                vspineHipsMaxDrop?.Descriptor.SetActive(legacyLaw);
-            }
-
-            SyncVSpineCompressionVisibility();
-            vspinePostureModel.OnValueChanged += _ =>
-            {
-                SyncVSpineCompressionVisibility();
-                RebuildLayoutChain(vspineParent, tabDesc);
-            };
         });
 
         // ============== Smoothing (One Euro) ==============
@@ -739,6 +657,36 @@ public static partial class SettingsProviderIK
 
         RebuildLayout(tabDesc);
         return tabPage;
+    }
+
+    /// <summary>
+    /// "Remember calibration" toggle plus a "Forget saved calibration" button that shows what is saved and is
+    /// disabled when nothing is. Shared by the Body Tracking settings tab and the Calibration panel.
+    /// </summary>
+    public static void CreateRememberCalibrationControls(Component parent)
+    {
+        var rememberToggle = PanelToggle.CreateNewEntry(parent);
+        rememberToggle.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.rememberCalibration"));
+        rememberToggle.AssignBinding(BasisSettingsDefaults.RememberFullBodyCalibration);
+        rememberToggle.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.rememberCalibration.tooltip"));
+
+        var forgetButton = PanelButton.CreateNew(parent);
+        forgetButton.OnClicked += Basis.Scripts.Avatar.BasisAvatarIKStageCalibration.Persistence.Forget;
+        void Refresh()
+        {
+            bool hasSaved = Basis.Scripts.Avatar.BasisAvatarIKStageCalibration.Persistence.HasSaved;
+            // The summary lives in the tooltip: on the button it overflows the panel width.
+            forgetButton.Descriptor.SetTitle(BasisLocalization.Get(hasSaved
+                ? "settings.bodyTracking.rememberCalibration.forget"
+                : "settings.bodyTracking.rememberCalibration.forget.none"));
+            forgetButton.Descriptor.SetTooltip(hasSaved
+                ? BasisLocalization.Get("settings.bodyTracking.rememberCalibration.forget.tooltip", Basis.Scripts.Avatar.BasisAvatarIKStageCalibration.Persistence.SavedSummary)
+                : BasisLocalization.Get("settings.bodyTracking.rememberCalibration.forget.none.tooltip"));
+            forgetButton.ButtonComponent.interactable = hasSaved;
+        }
+        Refresh();
+        Basis.Scripts.Avatar.BasisAvatarIKStageCalibration.Persistence.OnChanged += Refresh;
+        forgetButton.OnInstanceReleased += () => Basis.Scripts.Avatar.BasisAvatarIKStageCalibration.Persistence.OnChanged -= Refresh;
     }
 
     /// <summary>
@@ -1108,6 +1056,8 @@ public static partial class SettingsProviderIK
         BasisSettingsDefaults.FBIKShoulderTrackerBlend.ResetToDefault();
         BasisSettingsDefaults.FBIKArmSwivelSmoothTime.ResetToDefault();
         BasisSettingsDefaults.FBIKArmSwivelMaxRate.ResetToDefault();
+        BasisSettingsDefaults.FBIKElbowReachSoftness.ResetToDefault();
+        BasisSettingsDefaults.FBIKKneeReachSoftness.ResetToDefault();
         BasisSettingsDefaults.ArmRatio.ResetToDefault();
         BasisSettingsDefaults.FBIKMoveBodyBackWhenCrouching.ResetToDefault();
         BasisSettingsDefaults.VSpineChestPitchFrac.ResetToDefault();
@@ -1120,6 +1070,8 @@ public static partial class SettingsProviderIK
         BasisSettingsDefaults.VSpineHipsRotationSpeed.ResetToDefault();
         BasisSettingsDefaults.VSpineHipsForwardBias.ResetToDefault();
         BasisSettingsDefaults.VSpineTorsoYawDeadzoneDeg.ResetToDefault();
+        BasisSettingsDefaults.VSpineTorsoYawSoftZoneDeg.ResetToDefault();
+        BasisSettingsDefaults.VSpineTorsoYawSoftFollowSpeed.ResetToDefault();
         BasisSettingsDefaults.VSpineTorsoYawBlendSpeed.ResetToDefault();
         BasisSettingsDefaults.VSpinePostureModel.ResetToDefault();
         BasisSettingsDefaults.VSpineHipsCompressionStrength.ResetToDefault();

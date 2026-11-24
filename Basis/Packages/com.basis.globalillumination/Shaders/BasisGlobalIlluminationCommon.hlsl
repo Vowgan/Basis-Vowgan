@@ -8,6 +8,11 @@
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ImageBasedLighting.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/BasisGazeFoveation.hlsl"
+
+// Per-pixel share of the march budget, lowered away from the player's gaze by the passes that opt in
+// (see BasisGazeEffectScale). Stays 1 everywhere else.
+static float gBasisGIGazeStepScale = 1.0;
 
 #define BASISGI_MAX_EMITTERS 48
 // How long a still pixel is allowed to keep accumulating, and how far a history sample may sit from the
@@ -31,8 +36,8 @@
 #define BASISGI_BLUR_LUMINANCE_FLOOR 0.02
 // How far off a pixel's own surface plane a neighbour may sit before it stops being the same surface,
 // as a fraction of the distance to it, with a floor for anything close to the camera.
-#define BASISGI_BLUR_PLANE 0.03
-#define BASISGI_BLUR_PLANE_FLOOR 0.02
+#define BASISGI_BLUR_PLANE 0.004
+#define BASISGI_BLUR_PLANE_FLOOR 0.003
 
 TEXTURE2D_X(_BasisGISceneColor);
 SAMPLER(sampler_BasisGISceneColor);
@@ -42,6 +47,7 @@ TEXTURE2D_X(_BasisGIHistory);
 SAMPLER(sampler_BasisGIHistory);
 TEXTURE2D_X(_BasisGIHistoryStats);
 TEXTURE2D_X(_BasisGIStats);
+TEXTURE2D_X(_BasisGITracedNormal);
 TEXTURE2D_X(_BasisGINormals);
 /// URP's motion vectors: a FORWARD vector in screen UV space, current minus previous, with the platform's
 /// v flip and the NDC to UV halving already folded in by CalcNdcMotionVectorFromCsPositions. URP draws a
@@ -115,6 +121,7 @@ float4 _BasisGIParams3;
 float4 _BasisGITint;
 float4 _BasisGITracedTexelSize;
 float4 _BasisGISourceTexelSize;
+float4 _BasisGIUpsampleParams;
 /// Mip to read in x, and how much of it to let through in y - zero when the fallback is off or
 /// there is no environment bound at all.
 float4 _BasisGISky;
@@ -122,6 +129,7 @@ float4 _BasisGISkyDecode;
 float4x4 _BasisGIPrevViewProjection[2];
 float _BasisGIHistoryValid;
 float _BasisGIStatsValid;
+float _BasisGITracedNormalValid;
 int _BasisGIDebugView;
 int _BasisGIEmitterCount;
 float4 _BasisGIEmitterSpheres[BASISGI_MAX_EMITTERS];
@@ -135,15 +143,26 @@ float4 _BasisGIEmitterRadiance[BASISGI_MAX_EMITTERS];
 #define BASISGI_THICKNESS          _BasisGIParams1.y
 #define BASISGI_JITTER             _BasisGIParams1.z
 #define BASISGI_FADE_DISTANCE      _BasisGIParams1.w
-#define BASISGI_RAY_COUNT          _BasisGIParams2.x
-#define BASISGI_RAY_STEPS          _BasisGIParams2.y
+#define BASISGI_RAY_COUNT          abs(_BasisGIParams2.x)
+#define BASISGI_RAY_STEPS          max(min(_BasisGIParams2.y, 4.0), floor(_BasisGIParams2.y * gBasisGIGazeStepScale))
 #define BASISGI_FIREFLY_CLAMP      _BasisGIParams2.z
 #define BASISGI_BOUNCE_FEEDBACK    _BasisGIParams2.w
+
+// The ray traced gather's real ray count at this pixel. Matches RayGenExecute: the same gaze scale from the
+// viewer to the pixel, rounded, never below one. Only differs from the global count when the gather was
+// foveated, which the pass flags by sending the count negative.
+float BasisGIPixelRayCount(float3 positionWS)
+{
+    float rays = max(1.0, abs(_BasisGIParams2.x));
+    if (_BasisGIParams2.x >= 0.0)
+        return rays;
+    float3 viewer = GetCameraPositionWS();
+    return max(1.0, round(rays * BasisGazeEffectScale(viewer, positionWS - viewer, 1.0)));
+}
 #define BASISGI_FRAME_INDEX        _BasisGIParams3.x
 #define BASISGI_TEMPORAL_RESPONSE  _BasisGIParams3.y
 #define BASISGI_DEPTH_REJECTION    _BasisGIParams3.z
 #define BASISGI_EMITTER_INTENSITY  _BasisGIParams3.w
-
 float4x4 BasisGIPreviousViewProjection()
 {
 #if defined(UNITY_STEREO_INSTANCING_ENABLED) || defined(UNITY_STEREO_MULTIVIEW_ENABLED)
@@ -169,6 +188,12 @@ float4x4 BasisGIPreviousViewProjection()
 float2 BasisGISampleTracedDepth(float2 uv)
 {
     return SAMPLE_TEXTURE2D_X_LOD(_BasisGITracedDepth, sampler_PointClamp, UnityStereoTransformScreenSpaceTex(uv), 0).rg;
+}
+
+float2 BasisGITracedAnchorUv(float2 uv)
+{
+    float2 size = _BasisGISourceTexelSize.zw;
+    return (floor(max(saturate(uv) * size - 0.001, 0.0)) + 0.5) / size;
 }
 
 /// <summary>Whether a traced depth texel saw any real surface at all.</summary>
@@ -203,7 +228,7 @@ float3 BasisGIReconstructNormal(float2 uv, float3 viewPosition, float rawDepth)
 {
 #if defined(_BASISGI_NORMALS_TEXTURE)
     float3 packed = SAMPLE_TEXTURE2D_X_LOD(_BasisGINormals, sampler_PointClamp, UnityStereoTransformScreenSpaceTex(uv), 0).xyz;
-    return normalize(packed * 2.0 - 1.0);
+    return normalize(packed);
 #else
     float2 texel = _BasisGISourceTexelSize.xy;
     float2 uvRight = uv + float2(texel.x, 0.0);
@@ -225,8 +250,8 @@ float3 BasisGIReconstructNormal(float2 uv, float3 viewPosition, float rawDepth)
     // Pick the side FIRST, then reconstruct it. A ternary between two BasisGIViewPosition calls looks
     // like a choice but is not one: HLSL evaluates both arms, so four positions were being unprojected
     // to answer a question about two. Each one is an inverse view projection and a divide followed by a
-    bool useRight = diffRight < diffLeft;
-    bool useUp = diffUp < diffDown;
+    bool useRight = uvLeft.x < 0.0 || (uvRight.x <= 1.0 && diffRight < diffLeft);
+    bool useUp = uvDown.y < 0.0 || (uvUp.y <= 1.0 && diffUp < diffDown);
     float3 horizontalPosition = BasisGIViewPosition(useRight ? uvRight : uvLeft, useRight ? depthRight : depthLeft);
     float3 verticalPosition = BasisGIViewPosition(useUp ? uvUp : uvDown, useUp ? depthUp : depthDown);
     float3 horizontal = useRight ? horizontalPosition - viewPosition : viewPosition - horizontalPosition;
@@ -292,7 +317,7 @@ float3 BasisGIStats(float2 uv)
 {
     if (_BasisGIStatsValid < 0.5) { return float3(0.0, 0.0, 0.0); }
     float4 stats = SAMPLE_TEXTURE2D_X_LOD(_BasisGIStats, sampler_PointClamp, UnityStereoTransformScreenSpaceTex(saturate(uv)), 0);
-    return float3(stats.r, stats.g, max(0.0, stats.a));
+    return float3(stats.r, stats.g, abs(stats.a));
 }
 
 /// <summary>
@@ -304,9 +329,10 @@ float3 BasisGIStats(float2 uv)
 /// </summary>
 float3 BasisGIPlaneNormal(float3 worldPosition)
 {
-    float3 normal = cross(ddy(worldPosition), ddx(worldPosition));
+    float3 tangentY = ddy(worldPosition), tangentX = ddx(worldPosition);
+    float3 normal = cross(tangentY, tangentX);
     float lengthSquared = dot(normal, normal);
-    if (lengthSquared < 1e-12)
+    if (lengthSquared <= 1e-12 * dot(tangentX, tangentX) * dot(tangentY, tangentY) || lengthSquared <= 0.0)
     {
         float3 toCamera = GetCameraPositionWS() - worldPosition;
         float toCameraLengthSquared = dot(toCamera, toCamera);
@@ -319,6 +345,33 @@ float3 BasisGIPlaneNormal(float3 worldPosition)
 float BasisGIPlaneTolerance(float eyeDepth)
 {
     return max(BASISGI_BLUR_PLANE_FLOOR, eyeDepth * BASISGI_BLUR_PLANE);
+}
+
+float3 BasisGITracedNormal(float2 uv)
+{
+    float4 packed = SAMPLE_TEXTURE2D_X_LOD(_BasisGITracedNormal, sampler_PointClamp, UnityStereoTransformScreenSpaceTex(saturate(uv)), 0);
+    return packed.a > 0.5 ? packed.xyz * 2.0 - 1.0 : float3(0.0, 0.0, 0.0);
+}
+
+float BasisGITracedFacing(float3 centreNormal, float2 tapUv)
+{
+    float3 tapNormal = BasisGITracedNormal(tapUv);
+    float facing = saturate(dot(centreNormal, tapNormal));
+    facing *= facing; facing *= facing; facing *= facing;
+    return dot(centreNormal, centreNormal) > 0.25 && dot(tapNormal, tapNormal) > 0.25 ? 0.05 + 0.95 * facing : 1.0;
+}
+
+float3 BasisGITracedPlaneNormal(float2 uv, float3 worldPosition, float rawDepth, float eyeDepth)
+{
+    float3 normal = BasisGIPlaneNormal(worldPosition);
+    float slope = max(abs(ddx(eyeDepth)), abs(ddy(eyeDepth)));
+    UNITY_BRANCH
+    if (slope > 0.5 * BasisGIPlaneTolerance(eyeDepth) && !BasisGIIsSky(rawDepth))
+    {
+        float2 anchor = BasisGITracedAnchorUv(uv);
+        normal = BasisGIReconstructNormal(anchor, BasisGIViewPosition(anchor, rawDepth), rawDepth);
+    }
+    return normal;
 }
 
 /// <summary>

@@ -3079,6 +3079,22 @@
       "value": "Fastest the elbow may swing around the arm, in degrees per second."
     },
     {
+      "key": "settings.bodyTracking.elbowReachSoftness.title",
+      "value": "Elbow Reach Easing"
+    },
+    {
+      "key": "settings.bodyTracking.elbowReachSoftness.title.tooltip",
+      "value": "How gently the elbow eases into full extension as you reach out. Higher starts easing earlier; the hand stops slightly short of the controller near full reach. 0 = off."
+    },
+    {
+      "key": "settings.bodyTracking.kneeReachSoftness.title",
+      "value": "Knee Reach Easing"
+    },
+    {
+      "key": "settings.bodyTracking.kneeReachSoftness.title.tooltip",
+      "value": "How gently the knee eases into full extension. Higher starts easing earlier; the foot stops slightly short of its target near full reach. 0 = off."
+    },
+    {
       "key": "settings.bodyTracking.armPriorWeight.title",
       "value": "Natural Pose Weight"
     },
@@ -3213,6 +3229,14 @@
     {
       "key": "settings.bodyTracking.vspineTorsoYawDeadzone.title.tooltip",
       "value": "How far you can turn your head before the torso follows."
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftZone.title.tooltip",
+      "value": "How far you can turn your head before the torso starts gently turning with it."
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftFollow.title.tooltip",
+      "value": "How quickly the torso gently turns with your head before the hard limit."
     },
     {
       "key": "settings.bodyTracking.vspineTorsoYawBlend.title.tooltip",
@@ -4319,6 +4343,18 @@
       "value": "Not allowed in this field"
     },
     {
+      "key": "keyboard.request.title",
+      "value": "Text request from {0}"
+    },
+    {
+      "key": "keyboard.request.warning.title",
+      "value": "A script is asking for text"
+    },
+    {
+      "key": "keyboard.request.warning",
+      "value": "{0} is asking, not Basis. Never type or paste a password here."
+    },
+    {
       "key": "menu.provider.calibration",
       "value": "Calibration"
     },
@@ -4601,6 +4637,38 @@
     {
       "key": "trackerLinking.trustSteamVRRoles.tooltip",
       "value": "Use the body role SteamVR reports for a tracker instead of working it out during calibration."
+    },
+    {
+      "key": "settings.tracker.steamvr.title",
+      "value": "SteamVR"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk",
+      "value": "Use Newest SteamVR SDK"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart",
+      "value": "Use Newest SteamVR SDK (restart to apply)"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.tooltip",
+      "value": "Adds the newest SteamVR eye tracking, for headsets like Steam Frame. Needs SteamVR 2.18 or newer, and Proton 11 or newer on Linux. Leave this off if your controllers or hands stop working."
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart.title",
+      "value": "Restart Basis?"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart.prompt",
+      "value": "The SteamVR SDK change applies after a restart. Restart now?"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart.now",
+      "value": "Restart Now"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart.later",
+      "value": "Later"
     },
     {
       "key": "trackerLinking.ignoreHandTracking",
@@ -5139,6 +5207,14 @@
       "value": "This server is running an older version of Basis (network protocol v{0}). You joined in compatibility mode, which uses its older, less secure login. Ask the server owner to update."
     },
     {
+      "key": "network.passwordServer.title",
+      "value": "Older Server"
+    },
+    {
+      "key": "network.passwordServer.body",
+      "value": "This server runs an older version of Basis (network protocol v{0}), so you joined it as v{0}. On this server the passwords that unlock avatars, props and worlds go through the server the old way, so the server and anyone watching the connection can read them. On v{1} servers a password is never sent over the network: other players only get the keys for the file they load, encrypted for them alone. Ask the server owner to update."
+    },
+    {
       "key": "menu.servers.list.default",
       "value": "Default Basis Server"
     },
@@ -5165,6 +5241,14 @@
     {
       "key": "menu.players.sortMode.platform",
       "value": "Platform"
+    },
+    {
+      "key": "menu.players.sortMode.performance",
+      "value": "Performance"
+    },
+    {
+      "key": "menu.players.avatarCost",
+      "value": "Avatar: {0} triangles, {1} materials, {2} textures"
     },
     {
       "key": "menu.players.sortMode.joinTime",
@@ -5681,6 +5765,70 @@
     {
       "key": "menu.individualPlayer.directConnection.tryAgain",
       "value": "Try Again"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.declined",
+      "value": "Request Declined"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.serverRefused",
+      "value": "Server Refused the Request"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.declined",
+      "value": "They declined, or their game turned the request down for them. That happens when they have direct connections switched off, have you set to Always decline, or already had a request open with you. Voice and avatar still reach you through the server."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.serverRefused",
+      "value": "The server turned the request down before it reached them. An admin may have locked direct connections on this server, one of you may be connected through something that can't make direct links (such as the web version), or too many requests are open at once. Voice and avatar still go through the server."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.transportUnsupported",
+      "value": "Your connection to this server ({0}) can't open direct links. Nothing on your network needs fixing. Voice and avatar go through the server instead."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.socketUnavailable",
+      "value": "Basis couldn't open a UDP port for the direct link on your computer. Something on your machine is blocking it.\nThings to try:\n• Allow Basis through your firewall and antivirus\n• Restart Basis, or close other apps that might be holding network ports\n• Work and school devices often don't allow this at all"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.noServerEndpoint",
+      "value": "Basis lost track of the server address it needs to introduce you. Rejoin the server and try again."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.noIntroduction",
+      "value": "The server never heard from both of you, which it needs before it can introduce you. Your attempt didn't leave your network, or theirs didn't leave theirs.\nThings to try:\n• Allow Basis through your firewall and antivirus, and ask them to do the same\n• Turn off any VPN or proxy on both ends\n• Try with someone else. If that works, the problem is on the other player's side"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.handshakeTimedOut",
+      "value": "The server introduced you both, but traffic between your two networks never got through. The usual cause is a strict router (NAT) on one side. Mobile hotspots, providers that share one address between many customers (CGNAT), and work, school or university networks all behave like this.\nThings to try:\n• Turn on UPnP in your router settings, on both ends if you can\n• Turn off any VPN\n• Allow Basis through your firewall\n• Test with a third person. Whoever fails with everyone has the strict network"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.lanHandshakeTimedOut",
+      "value": "You're on the same network and the server introduced you, but the two devices couldn't reach each other. A firewall on one of them is usually blocking it, or the Wi-Fi keeps devices apart (guest networks and client isolation do this).\nThings to try:\n• In Windows, set the network to Private and allow Basis through the firewall\n• Put both devices on the main network rather than a guest one\n• Try again with one device on a cable"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.blockedAddress",
+      "value": "The server gave an address for the other player that Basis won't connect to ({0}). One of you is probably behind a provider that shares addresses between customers, or the server is reporting local addresses. Direct links won't work for this pair. The server keeps carrying voice and avatar."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.encryption",
+      "value": "The two of you couldn't agree on encryption keys for the link. Usually one of you is on an older or newer version of Basis. Update both and try again."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.linkStale",
+      "value": "The direct link connected, then traffic stopped arriving from the other player. Some routers close a link after a while, and some only let it work in one direction. The server is carrying this player's voice and avatar now. Try Again rebuilds the direct link."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.peerNeverConfirmed",
+      "value": "You reached the other player, but their side never saw the link working. It probably works in one direction only, which points at a firewall or strict router on their end. The server is carrying this player's voice and avatar now."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.reconnectExhausted",
+      "value": "The direct link worked earlier but couldn't be rebuilt after it dropped. One of your networks may have changed (a different Wi-Fi, a VPN turned on, a new address). The server is carrying this player now. Try Again once things have settled."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.details",
+      "value": "Details: {0} tries, {1} replies from the server, your direct port UDP {2}, server {3}. Every step is in your log file; search it for [P2P]."
     },
     {
       "key": "menu.individualPlayer.mute",
@@ -6451,6 +6599,10 @@
       "value": "Add New Content"
     },
     {
+      "key": "library.openFile",
+      "value": "Open File"
+    },
+    {
       "key": "library.folder.new",
       "value": "New Folder"
     },
@@ -6519,6 +6671,10 @@
       "value": "Personal Mirror"
     },
     {
+      "key": "library.embedded.mediaPlaylist",
+      "value": "Media Playlist"
+    },
+    {
       "key": "library.noDescription",
       "value": "No description was provided."
     },
@@ -6573,6 +6729,22 @@
     {
       "key": "library.downloadForEveryone",
       "value": "Download for Everyone"
+    },
+    {
+      "key": "library.predownload.progress",
+      "value": "{0}: {1} of {2} ready, {3} left"
+    },
+    {
+      "key": "library.predownload.done",
+      "value": "{0}: all {1} ready"
+    },
+    {
+      "key": "library.predownload.failed",
+      "value": "{0}: {1} of {2} ready, {3} failed"
+    },
+    {
+      "key": "library.predownload.skipped",
+      "value": "{0}: {1} ready, {2} not responding"
     },
     {
       "key": "library.spawnedCount",
@@ -6687,6 +6859,10 @@
       "value": "Everyone (Pre-Download)"
     },
     {
+      "key": "library.networkType.synchronized",
+      "value": "Everyone (Load When Ready)"
+    },
+    {
       "key": "library.networkType.loadOnBoot",
       "value": "Load on Boot"
     },
@@ -6704,7 +6880,7 @@
     },
     {
       "key": "library.networkType.synchronized.description",
-      "value": "Downloads to all players, then spawns simultaneously once everyone is ready. Has a 5 minute timeout for slow connections."
+      "value": "Downloads to all players, then loads it for everyone at once when they are all ready. Players who stop responding are skipped, and it never waits longer than 5 minutes."
     },
     {
       "key": "library.networkType.loadOnBoot.description",
@@ -6737,6 +6913,18 @@
     {
       "key": "library.instantiated.saveToServer.savedTooltip",
       "value": "Saved to server: this item loads again after a restart. Click to stop saving it; it stays until removed."
+    },
+    {
+      "key": "library.saveToServer",
+      "value": "Save to Server"
+    },
+    {
+      "key": "library.saveToServer.description",
+      "value": "Keep this item on the server so it loads again after a restart, where it spawns. Admins only."
+    },
+    {
+      "key": "library.saveToServer.networkedOnly",
+      "value": "Only networked spawns can be saved to the server."
     },
     {
       "key": "library.instantiated.static.noPermission",
@@ -7285,6 +7473,46 @@
     {
       "key": "settings.general.jiggleGrabInteractions.tooltip",
       "value": "Allow grabbing and pulling jiggle physics (hair, tails, and similar) between you and other players. Turning this off means you never grab anyone and nobody's grabs affect you. Per-player permission lives in each player's panel."
+    },
+    {
+      "key": "settings.general.contactsFromOthers",
+      "value": "Contacts From Other Players"
+    },
+    {
+      "key": "settings.general.contactsFromOthers.tooltip",
+      "value": "Let other players' hands, heads and bodies trigger contact receivers on your avatar, such as boops and headpats that change your Vixxy toggles. Blocked players and players with interactions disabled never trigger them."
+    },
+    {
+      "key": "settings.general.bodyHaptics",
+      "value": "Body Haptics"
+    },
+    {
+      "key": "settings.general.bodyHaptics.tooltip",
+      "value": "Work out where other players touch your body and send it to a haptic vest or suit. Values go out over OSC (turn on OSC) as /avatar/parameters/BasisHaptics/<zone> from 0 to 1, for a bridge app to forward to your hardware."
+    },
+    {
+      "key": "settings.general.bodyHapticsFromOthers",
+      "value": "Haptics From Other Players"
+    },
+    {
+      "key": "settings.general.bodyHapticsFromOthers.tooltip",
+      "value": "Other players' hands, feet and heads, and contact senders on props and worlds, can trigger your haptics. Blocked players and players with interactions disabled never can."
+    },
+    {
+      "key": "settings.general.bodyHapticsFromSelf",
+      "value": "Haptics From Your Own Hands"
+    },
+    {
+      "key": "settings.general.bodyHapticsFromSelf.tooltip",
+      "value": "Your own hands can trigger your haptics. A hand never triggers the arm it belongs to."
+    },
+    {
+      "key": "settings.general.bodyHapticsIntensity",
+      "value": "Haptics Intensity"
+    },
+    {
+      "key": "settings.general.bodyHapticsIntensity.tooltip",
+      "value": "Caps how strong any touch can feel. Lower it if contacts are too intense."
     },
     {
       "key": "settings.general.hud.title",
@@ -8799,22 +9027,6 @@
       "value": "Bounce light from everything on screen, avatars included, onto everything else. Expensive, especially in VR, so it is off by default. When off, worlds cannot switch it on for you."
     },
     {
-      "key": "settings.graphics.gi.preset",
-      "value": "GI Preset"
-    },
-    {
-      "key": "settings.graphics.gi.preset.tooltip",
-      "value": "Sets Intensity, Saturation and Emitter Intensity together. Natural is each at its own default; Unnatural pushes all three to the extreme end of their range for a stylised look."
-    },
-    {
-      "key": "settings.graphics.gi.preset.natural",
-      "value": "Natural"
-    },
-    {
-      "key": "settings.graphics.gi.preset.unnatural",
-      "value": "Unnatural"
-    },
-    {
       "key": "settings.graphics.gi.mode",
       "value": "GI Mode"
     },
@@ -8829,14 +9041,6 @@
     {
       "key": "settings.graphics.gi.mode.rayTraced",
       "value": "Ray Traced"
-    },
-    {
-      "key": "settings.graphics.gi.bounceFeedback",
-      "value": "Bounce Strength"
-    },
-    {
-      "key": "settings.graphics.gi.bounceFeedback.tooltip",
-      "value": "How much of the light that has already bounced may bounce again. At zero every surface gets a single bounce; higher carries light further into corners and around doorways, settling over a few frames. Needs the temporal filter."
     },
     {
       "key": "settings.graphics.gi.worldSpace",
@@ -9012,19 +9216,7 @@
     },
     {
       "key": "settings.graphics.gi.resolution.tooltip",
-      "value": "Resolution the bounce is traced at. Bounce light is soft, so Half looks near identical to Full for a quarter of the cost. Photos are always taken at Full."
-    },
-    {
-      "key": "settings.graphics.gi.resolution.full",
-      "value": "Full"
-    },
-    {
-      "key": "settings.graphics.gi.resolution.half",
-      "value": "Half"
-    },
-    {
-      "key": "settings.graphics.gi.resolution.quarter",
-      "value": "Quarter"
+      "value": "Resolution the bounce is traced at, shown in pixels. Bounce light is soft, so lower steps look close to Full for a fraction of the cost. The steps between Full and Half need the path tracer; other modes round them to the nearest whole step. Photos are always taken at Full."
     },
     {
       "key": "settings.graphics.gi.intensity",
@@ -9057,14 +9249,6 @@
     {
       "key": "settings.graphics.gi.rayLength.tooltip",
       "value": "How far, in metres, a ray looks for something to bounce off. Longer picks up light from across a room and costs more per ray."
-    },
-    {
-      "key": "settings.graphics.gi.smoothing",
-      "value": "Smoothing"
-    },
-    {
-      "key": "settings.graphics.gi.smoothing.tooltip",
-      "value": "Width of the edge-aware blur applied to the bounce. Higher hides more of the sampling pattern and softens detail."
     },
     {
       "key": "settings.graphics.gi.wideBlur",
@@ -9117,6 +9301,86 @@
     {
       "key": "settings.graphics.gi.fallback.probe",
       "value": "Reflection Probe"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerBackend",
+      "value": "Path Tracer Backend"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerBackend.tooltip",
+      "value": "Which graphics API the path tracer process uses. DirectX is the default on Windows; Vulkan is the same tracer that runs on Linux, and gives the same picture."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerBackend.directx",
+      "value": "DirectX"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerBackend.vulkan",
+      "value": "Vulkan"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerGpu",
+      "value": "Path Tracer GPU"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerGpu.tooltip",
+      "value": "Which graphics card runs the path tracer. A second card takes the tracing work off the card that draws the game, at the cost of copying each frame between them, which adds a little delay to lighting changes. DirectX backend only."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerInProcess",
+      "value": "Run Path Tracer Inside Basis"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerInProcess.tooltip",
+      "value": "DirectX only. Runs the path tracer inside the game process and shares its textures directly instead of copying them from a separate tracer process. Saves a copy, but stutters when the tracer falls behind. Off uses the separate process."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerGpu.sameAsGame",
+      "value": "Same As Game"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays",
+      "value": "Path Tracer Rays"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.tooltip",
+      "value": "Rays traced per pixel by the path tracer. More rays give smoother, more stable lighting and cost more GPU time. Auto follows the quality preset."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.auto",
+      "value": "Auto"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.2",
+      "value": "2"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.4",
+      "value": "4"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.8",
+      "value": "8"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.16",
+      "value": "16"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.32",
+      "value": "32"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerAvatarRays",
+      "value": "Path Tracer Avatar Rays"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerAvatarRays.tooltip",
+      "value": "Extra rays traced for every pixel on an avatar. Avatars move, so the shared lighting cache is a poor fit for them; more rays give them cleaner, more accurate bounce light and cost GPU time only where avatars are on screen."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerAvatarRays.off",
+      "value": "Off"
     },
     {
       "key": "settings.graphics.gi.ignoreBakedEmission",
@@ -9245,6 +9509,14 @@
     {
       "key": "settings.graphics.gi.mode.rayTraced.tooltip",
       "value": "Traces the world itself, including what is off screen. Needs DirectX 12 and a graphics card with hardware ray tracing, such as NVIDIA RTX; anywhere else it runs as Screen Space."
+    },
+    {
+      "key": "settings.graphics.gi.mode.pathTracedBaked",
+      "value": "Path Traced + Baked (DX12)"
+    },
+    {
+      "key": "settings.graphics.gi.mode.pathTracedBaked.tooltip",
+      "value": "Keeps the world's baked lighting and path traces only what the bake can't know: avatars, moving objects, avatar glow and realtime lights. Much cheaper than full path tracing in lightmapped worlds. Works like Path Traced in worlds without baked lighting."
     },
     {
       "key": "settings.graphics.rtao.mode.screenSpace.tooltip",
@@ -9999,6 +10271,46 @@
       "value": "HDR Support"
     },
     {
+      "key": "settings.graphics.opaqueDownsampling",
+      "value": "Opaque Downsampling"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.tooltip",
+      "value": "Resolution of the scene copy that refraction and frosted glass materials sample. Less downsampling looks sharper and uses more memory bandwidth."
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.none",
+      "value": "None (Full Resolution)"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.none.tooltip",
+      "value": "Full resolution copy. Sharpest refraction and glass effects, highest cost."
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.2xBilinear",
+      "value": "2x Bilinear"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.2xBilinear.tooltip",
+      "value": "Half resolution copy. Softer glass effects for a quarter of the memory."
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.4xBox",
+      "value": "4x Box"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.4xBox.tooltip",
+      "value": "Quarter resolution copy with a box filter. Smoother than 4x Bilinear at a similar cost."
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.4xBilinear",
+      "value": "4x Bilinear"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.4xBilinear.tooltip",
+      "value": "Quarter resolution copy with a bilinear filter. Cheapest and blurriest."
+    },
+    {
       "key": "settings.graphics.foveated",
       "value": "Foveation Strength"
     },
@@ -10693,6 +11005,46 @@
     {
       "key": "settings.bodyTracking.fbt",
       "value": "Full Body Tracking"
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration",
+      "value": "Remember calibration"
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.tooltip",
+      "value": "Keeps your full-body calibration after a restart. Calibrate again if you've moved a tracker."
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.forget",
+      "value": "Forget saved calibration"
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.forget.none",
+      "value": "No saved calibration"
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.forget.none.tooltip",
+      "value": "Nothing is saved yet. Calibrate full body with trackers to save it."
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.forget.tooltip",
+      "value": "Saved: {0}. Deletes the saved full-body calibration. Trackers stay calibrated until you restart."
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.summary",
+      "value": "{0} tracker(s), {1}"
+    },
+    {
+      "key": "notifications.fbtCalibrationRestored.title",
+      "value": "Full-body calibration restored"
+    },
+    {
+      "key": "notifications.fbtCalibrationRestored.description",
+      "value": "{0} of {1} tracker(s) restored."
+    },
+    {
+      "key": "notifications.fbtCalibrationRestored.waiting",
+      "value": "{0} of {1} tracker(s) restored, waiting for {2}."
     },
     {
       "key": "settings.bodyTracking.osc",
@@ -11436,7 +11788,23 @@
     },
     {
       "key": "settings.bodyTracking.vspineTorsoYawDeadzone.description",
-      "value": "Degrees the head can turn before the chest/spine/hips start following. The torso holds inside this cone, then catches up to the head; the cone re-centers when the head stops, so reversing must re-cross it. 0 = follow immediately. Default: 45"
+      "value": "Hard limit, in degrees, on how far the head can turn away from the chest/spine/hips. Past this the torso is dragged along so it stays exactly this far behind the head. 0 = follow immediately. Default: 50"
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftZone.title",
+      "value": "Torso Yaw Soft Zone (°)"
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftZone.description",
+      "value": "Degrees the head can turn before the torso starts easing after it. Between this and Torso Yaw Play the torso turns smoothly, settling this far behind the head. Set at or above Torso Yaw Play to turn the easing off. Default: 35"
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftFollow.title",
+      "value": "Torso Yaw Soft Follow Speed"
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftFollow.description",
+      "value": "How quickly the torso eases after the head inside the soft zone. It speeds up as the head nears the hard limit. 0 = no easing. Default: 3"
     },
     {
       "key": "settings.bodyTracking.vspineTorsoYawBlend.title",
@@ -11597,6 +11965,42 @@
     {
       "key": "settings.myAvatar.noCustomization.description",
       "value": "This avatar does not support any Avatar Customization."
+    },
+    {
+      "key": "settings.myAvatar.eyePosition",
+      "value": "Eye Position"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.description",
+      "value": "Moves where your view sits on this avatar. Saved for this avatar only, as an offset from the eye position it was made with."
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.height",
+      "value": "Eye Height Offset"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.height.tooltip",
+      "value": "Raises or lowers your view on this avatar. Your avatar is rescaled so the new eye height matches your real eye height."
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.forward",
+      "value": "Eye Forward Offset"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.forward.tooltip",
+      "value": "Moves your view forward or back on this avatar's head."
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.reset",
+      "value": "Reset Eye Position"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.gizmo",
+      "value": "Show Eye Gizmo"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.gizmo.tooltip",
+      "value": "Draws the eye position with its up (green) and forward (blue) axes, plus a grey marker at the avatar's original eye position."
     },
     {
       "key": "settings.myAvatar.face",
@@ -12195,6 +12599,46 @@
       "value": "Where the periphery begins. Between the sharp center and this point renders at half rate (2x2); beyond it the rate steps down through a transition band to the lowest rate (4x4)."
     },
     {
+      "key": "settings.graphics.vrs.adaptive",
+      "value": "Content Adaptive Shading"
+    },
+    {
+      "key": "settings.graphics.vrs.adaptive.tooltip",
+      "value": "Also shades flat, low-detail areas (sky, plain walls, dark corners) one step coarser, even inside the sharp center. Measured from the previous frame, so detailed areas keep full rate. Saves GPU time with no visible change on most scenes."
+    },
+    {
+      "key": "settings.graphics.vrs.gazeReflections",
+      "value": "Foveate Reflections"
+    },
+    {
+      "key": "settings.graphics.vrs.gazeReflections.tooltip",
+      "value": "With eye tracking, screen space reflections take fewer march steps away from where you look (half at the 4x4 band). Full quality where you look."
+    },
+    {
+      "key": "settings.graphics.vrs.gazeFog",
+      "value": "Foveate Volumetric Fog"
+    },
+    {
+      "key": "settings.graphics.vrs.gazeFog.tooltip",
+      "value": "With eye tracking, volumetric fog takes fewer samples away from where you look (half at the 4x4 band). Full quality where you look."
+    },
+    {
+      "key": "settings.graphics.vrs.gazeGI",
+      "value": "Foveate Global Illumination"
+    },
+    {
+      "key": "settings.graphics.vrs.gazeGI.tooltip",
+      "value": "With eye tracking, the radiance cascade march takes fewer steps away from where you look (half at the 4x4 band). Full quality where you look."
+    },
+    {
+      "key": "settings.graphics.vrs.gazeRtGI",
+      "value": "Foveate Ray Traced GI"
+    },
+    {
+      "key": "settings.graphics.vrs.gazeRtGI.tooltip",
+      "value": "With eye tracking, ray traced global illumination casts fewer rays away from where you look (half at the 4x4 band). The denoiser accounts for the lower count. Full quality where you look."
+    },
+    {
       "key": "settings.developer.featureSections.title",
       "value": "Feature Sections"
     },
@@ -12356,7 +12800,7 @@
     },
     {
       "key": "settings.developer.avatarProxy",
-      "value": "Avatar Proxy Capsules"
+      "value": "Avatar Proxy Capsule Gizmos"
     },
     {
       "key": "settings.developer.jiggleVisuals.description",
@@ -12503,6 +12947,10 @@
       "value": "Eye Tracking Detected"
     },
     {
+      "key": "settings.eyeFoveation.prompt.detected",
+      "value": "{0} has gaze working."
+    },
+    {
       "key": "settings.eyeFoveation.prompt.body",
       "value": "Your headset reports eye tracking. Enable gaze foveation (Variable Rate Shading) to render in full detail where you look and save GPU elsewhere? You can change this anytime in Settings → Tracker Settings → Eye & Face."
     },
@@ -12513,6 +12961,10 @@
     {
       "key": "settings.eyeFoveation.prompt.no",
       "value": "No"
+    },
+    {
+      "key": "settings.eyeFoveation.prompt.never",
+      "value": "Don't Remind Me Again"
     },
     {
       "key": "settings.highPlayerCap.prompt.title",
@@ -12935,6 +13387,26 @@
       "value": "Turn webcam tracking on or off."
     },
     {
+      "key": "settings.mediapipe.prompt.title",
+      "value": "Webcam Detected"
+    },
+    {
+      "key": "settings.mediapipe.prompt.detected",
+      "value": "{0} is connected."
+    },
+    {
+      "key": "settings.mediapipe.prompt.body",
+      "value": "Turn on webcam tracking to drive your avatar's head, face, eyes and hands from your camera? You can change this anytime in Settings → Tracker Settings → Webcam Tracking."
+    },
+    {
+      "key": "settings.mediapipe.autoPrompt",
+      "value": "Ask When a Webcam Is Found"
+    },
+    {
+      "key": "settings.mediapipe.autoPrompt.description",
+      "value": "In Desktop mode, ask once per webcam whether to turn on webcam tracking."
+    },
+    {
       "key": "settings.mediapipe.camera",
       "value": "Camera"
     },
@@ -12997,6 +13469,14 @@
     {
       "key": "settings.mediapipe.preview.description",
       "value": "Shows the webcam feed with the tracked landmarks drawn over it. Only rendered while this page is open."
+    },
+    {
+      "key": "settings.mediapipe.preview.show",
+      "value": "Show Camera Preview"
+    },
+    {
+      "key": "settings.mediapipe.preview.hide",
+      "value": "Hide Camera Preview"
     },
     {
       "key": "settings.mediapipe.poseModel",
@@ -14079,22 +14559,6 @@
       "value": "OK"
     },
     {
-      "key": "migration.persistent.title",
-      "value": "Move {0} user data?"
-    },
-    {
-      "key": "migration.persistent.description",
-      "value": "{0} found user data in its previous storage directory. Would you like to move your core user data to the new location? This includes settings, avatar/item stores, saved servers, trust data, player/input settings, recordings, backups, and other user-owned files. Cache, temporary, and diagnostic data will stay in the old directory.\n\n<b>From:</b>\n{1}\n\n<b>To:</b>\n{2}\n\n{0} had to create fresh defaults in the new location during this startup. Those defaults will be replaced by your previous data.\n\nThe old directory itself will not be deleted. After migration, you can review that path and delete it if you no longer need the older {0} data.{3}"
-    },
-    {
-      "key": "migration.persistent.restartAutomatic",
-      "value": " {0} will restart after the move so the migrated settings are loaded."
-    },
-    {
-      "key": "migration.persistent.restartManual",
-      "value": " Restart {0} after the move so the migrated settings are loaded."
-    },
-    {
       "key": "ui.unknown",
       "value": "Unknown"
     },
@@ -14128,11 +14592,19 @@
     },
     {
       "key": "ui.resetValue.hint.desktop",
-      "value": "Right-click for its options."
+      "value": "Middle-click for options."
     },
     {
       "key": "ui.resetValue.hint.vr",
       "value": "Click this hand's thumbstick for its options."
+    },
+    {
+      "key": "ui.resetValue.hint.button.desktop",
+      "value": "Middle-click for button options."
+    },
+    {
+      "key": "ui.resetValue.hint.button.vr",
+      "value": "Click this hand's thumbstick for button options."
     },
     {
       "key": "ui.textPreview.title",
@@ -14963,6 +15435,14 @@
       "value": "Move, teleport or freeze you"
     },
     {
+      "key": "settings.cilboxPermissions.cap.otherPlayersPose",
+      "value": "Change how other players' bodies look on your screen"
+    },
+    {
+      "key": "settings.cilboxPermissions.cap.eyeTracking",
+      "value": "See where you are looking"
+    },
+    {
       "key": "settings.cilboxPermissions.cap.localMedia",
       "value": "Open video or audio files on your computer"
     },
@@ -15009,6 +15489,14 @@
     {
       "key": "settings.cilboxPermissions.cap.addComponents",
       "value": "Add new components to objects"
+    },
+    {
+      "key": "settings.cilboxPermissions.cap.spawnProps",
+      "value": "Spawn objects from your avatar with the same parts a prop can use"
+    },
+    {
+      "key": "settings.cilboxPermissions.cap.animationEvents",
+      "value": "Turn animation events back on"
     },
     {
       "key": "settings.cilboxPermissions.cap.graphics",
@@ -15115,6 +15603,10 @@
       "value": "Can take direct control of your own player, such as moving, teleporting or freezing you."
     },
     {
+      "key": "settings.cilboxPermissions.why.eyeTracking",
+      "value": "Can read where your eyes are looking and how open they are, from your headset or face tracking."
+    },
+    {
       "key": "settings.cilboxPermissions.why.localMedia",
       "value": "Can open video and audio files stored on your computer."
     },
@@ -15161,6 +15653,14 @@
     {
       "key": "settings.cilboxPermissions.why.addComponents",
       "value": "Can add built-in components to objects, including kinds scripts are not normally allowed to create."
+    },
+    {
+      "key": "settings.cilboxPermissions.why.spawnProps",
+      "value": "Objects an avatar spawns normally keep only what avatars may contain. This lets them keep everything a prop may contain, such as pickups, buttons and media players."
+    },
+    {
+      "key": "settings.cilboxPermissions.why.animationEvents",
+      "value": "Basis removes animation events from content because they can call methods on any component by name, outside the script sandbox. This lets scripts add them back and turn them on."
     },
     {
       "key": "settings.cilboxPermissions.why.graphics",
@@ -18178,7 +18678,7 @@
     },
     {
       "key": "settings.admin.title.joinRestriction.description",
-      "value": "Normal lets anyone who is not banned join. Allow list admits only UUIDs on BasisAllowList.txt. Rejoin only admits the players who were present when the mode was set, so a running event stays closed without banning anyone."
+      "value": "Normal lets anyone who is not banned join. Allow list admits only UUIDs on BasisAllowList.txt. Rejoin only admits the players who were present when the mode was set, so a running event stays closed without banning anyone. Ban list admits everyone except UUIDs on BasisBanList.txt. Staff who can edit the server configuration or the allow list can always join."
     },
     {
       "key": "settings.admin.joinRestriction.normal",
@@ -19606,11 +20106,11 @@
     },
     {
       "key": "settings.admin.joinRestriction.allowList.tooltip",
-      "value": "Only players on the allow list may join."
+      "value": "Only players on the allow list may join; staff may still join."
     },
     {
       "key": "settings.admin.joinRestriction.rejoinOnly.tooltip",
-      "value": "Locks the server to the players connected when this was set; admins may still join. Resets to Normal on restart."
+      "value": "Locks the server to the players connected when this was set; staff may still join, and adding someone to the allow list lets them in too. Resets to Normal on restart."
     },
     {
       "key": "settings.performanceMode.level.off.tooltip",
@@ -20977,6 +21477,42 @@
       "value": "({0} is already in use)"
     },
     {
+      "key": "settings.controls.keyboard.keyInUseBy",
+      "value": "({0} is already used by {1})"
+    },
+    {
+      "key": "settings.controls.keyboard.row.tooltip",
+      "value": "Click, then press the new key. Escape or a second click cancels."
+    },
+    {
+      "key": "settings.controls.keyboard.resetKey.body",
+      "value": "Set {0} back to {1}?"
+    },
+    {
+      "key": "settings.controls.keyboard.resetAll",
+      "value": "Reset All Keys"
+    },
+    {
+      "key": "settings.controls.keyboard.resetAll.tooltip",
+      "value": "Put every key back to its default."
+    },
+    {
+      "key": "settings.controls.keyboard.resetAll.none",
+      "value": "Every key is already at its default."
+    },
+    {
+      "key": "settings.controls.roles.boundTo",
+      "value": "Bound to: {0}"
+    },
+    {
+      "key": "settings.controls.roles.none",
+      "value": "Not bound to any role."
+    },
+    {
+      "key": "settings.controls.actionBindings.otherMode",
+      "value": "Editing {0}. Changes are saved now and used the next time that mode starts."
+    },
+    {
       "key": "ui.bodyRole.centerEye",
       "value": "Center Eye"
     },
@@ -21107,6 +21643,42 @@
     {
       "key": "settings.controls.actionId.descendOnGripButton",
       "value": "Descend On Grip Button"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.jumpOnPrimaryButton",
+      "value": "Jump On {0}"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.toggleHamburgerOnSecondaryRelease",
+      "value": "Toggle Hamburger On {0} Release"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.toggleMicOnPrimaryReleaseIfNoHover",
+      "value": "Toggle Mic On {0} Release If No Hover"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.descendOnGripButton",
+      "value": "Descend On {0}"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.rotateFromPrimary2DAxis",
+      "value": "Rotate From {0}"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.setMovementVectorFromPrimary2DAxis",
+      "value": "Set Movement Vector From {0}"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.setMovementSpeedMultiplierFromPrimary2DAxis",
+      "value": "Set Movement Speed Multiplier From {0}"
+    },
+    {
+      "key": "settings.controls.genericInputNames",
+      "value": "Generic Input Names"
+    },
+    {
+      "key": "settings.controls.genericInputNames.tooltip",
+      "value": "Developer: name each action's input generically (Primary Button, Grip) instead of using the name your controller's runtime gives it."
     },
     {
       "key": "calibration.report.trackers",
@@ -22137,6 +22709,14 @@
       "value": "Only the player who shared or spawned something can remove it. When off, anyone can remove anything except what a protected player shared or spawned. Admins are unaffected."
     },
     {
+      "key": "settings.admin.title.keepSharedMediaOnLeave",
+      "value": "Keep Shared Media When Players Leave"
+    },
+    {
+      "key": "settings.admin.title.keepSharedMediaOnLeave.tooltip",
+      "value": "Images and video or audio clips stay when the player who shared them leaves, and another player in the instance takes them over. When off, they disappear for everyone as their sharer leaves."
+    },
+    {
       "key": "library.disabled.removalLocked",
       "value": "An admin has locked removing other players' content."
     },
@@ -22221,6 +22801,70 @@
       "value": "Server"
     },
     {
+      "key": "playerLocks.title",
+      "value": "Allow Lock?"
+    },
+    {
+      "key": "playerLocks.body",
+      "value": "\"{0}\" ({1}) from {2} wants to lock your {3}. You can break free any time by respawning from the menu."
+    },
+    {
+      "key": "playerLocks.accept",
+      "value": "Allow"
+    },
+    {
+      "key": "playerLocks.kind.avatar",
+      "value": "Avatar"
+    },
+    {
+      "key": "playerLocks.movement",
+      "value": "movement"
+    },
+    {
+      "key": "playerLocks.look",
+      "value": "view"
+    },
+    {
+      "key": "playerLocks.crouch",
+      "value": "crouching"
+    },
+    {
+      "key": "settingRequests.title",
+      "value": "Show a Setting?"
+    },
+    {
+      "key": "settingRequests.body",
+      "value": "\"{0}\" ({1}) wants to show you a setting in your menu. Nothing changes unless you change it yourself."
+    },
+    {
+      "key": "settingRequests.from",
+      "value": "{0} from {1}"
+    },
+    {
+      "key": "settingRequests.says",
+      "value": "It says: \"{0}\""
+    },
+    {
+      "key": "settingRequests.missing",
+      "value": "This setting could not be found in your menu. It may be on a tab you can't see right now, only on another device, or from a different version of Basis."
+    },
+    {
+      "key": "settings.favourites.add",
+      "value": "Add to Favourites"
+    },
+    {
+      "key": "settings.favourites.remove",
+      "value": "Remove from Favourites"
+    },
+    {
+      "key": "menu.removeFromMenu",
+      "value": "Remove from Menu"
+    },
+    {
+      "key": "prompt.armWait",
+      "value": "Read this first. This button turns on in a moment."
+    },
+    {
       "key": "settings.general.externalLinkRequests",
       "value": "Web Page Requests"
     },
@@ -22303,6 +22947,38 @@
     {
       "key": "content.share.portal.invalid",
       "value": "This portal's destination could not be read."
+    },
+    {
+      "key": "settings.admin.joinRestriction.banList",
+      "value": "Ban list"
+    },
+    {
+      "key": "settings.admin.joinRestriction.banList.tooltip",
+      "value": "Anyone may join except players on BasisBanList.txt."
+    },
+    {
+      "key": "settings.admin.title.allowlistEntries",
+      "value": "Allow list"
+    },
+    {
+      "key": "settings.admin.title.allowlistEntries.count",
+      "value": "Allow list ({0})"
+    },
+    {
+      "key": "settings.admin.title.allowlistEntries.tooltip",
+      "value": "Players currently on the allow list. Pick one to put their identifier in the field below."
+    },
+    {
+      "key": "settings.admin.title.addEveryoneToAllowList",
+      "value": "Add Everyone Here"
+    },
+    {
+      "key": "settings.admin.title.addEveryoneToAllowList.tooltip",
+      "value": "Add every player connected right now to the allow list."
+    },
+    {
+      "key": "settings.admin.confirm.addEveryoneToAllowList.body",
+      "value": "Every player connected right now will be added to the allow list and can keep joining while the server is set to allow list only."
     }
   ]
 }

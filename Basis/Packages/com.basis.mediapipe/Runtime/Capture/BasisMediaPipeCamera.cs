@@ -117,6 +117,7 @@ namespace Basis.MediaPipe
             }
 
             DeviceName = ResolveDeviceName(devices, requestedDevice);
+            BasisWebCamUpdateThrottle.Install();
             Texture = new WebCamTexture(DeviceName, requestedWidth, requestedHeight, requestedFps)
             {
                 wrapMode = TextureWrapMode.Clamp,
@@ -128,7 +129,7 @@ namespace Basis.MediaPipe
             return true;
         }
 
-        private static string ResolveDeviceName(WebCamDevice[] devices, string requested)
+        internal static string ResolveDeviceName(WebCamDevice[] devices, string requested)
         {
             if (!string.IsNullOrEmpty(requested))
             {

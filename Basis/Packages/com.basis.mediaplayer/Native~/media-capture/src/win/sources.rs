@@ -5,8 +5,8 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GA_ROOT, GWL_EXSTYLE, GetAncestor, GetClientRect, GetWindowLongPtrW,
-    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
-    WS_EX_TOOLWINDOW,
+    GetWindowPlacement, GetWindowTextW, IsIconic, IsWindow,
+    IsWindowVisible, WINDOWPLACEMENT, WS_EX_TOOLWINDOW,
 };
 use windows::core::BOOL;
 
@@ -66,14 +66,11 @@ fn window_title(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
-fn shareable_window(hwnd: HWND, own_pid: u32) -> Option<(String, u32, u32)> {
+fn shareable_window(hwnd: HWND) -> Option<(String, u32, u32)> {
     // SAFETY: read-only queries on a window handle handed to the enum
     // callback; a stale handle only makes them fail.
     unsafe {
-        if !IsWindowVisible(hwnd).as_bool()
-            || IsIconic(hwnd).as_bool()
-            || GetAncestor(hwnd, GA_ROOT) != hwnd
-        {
+        if !IsWindowVisible(hwnd).as_bool() || GetAncestor(hwnd, GA_ROOT) != hwnd {
             return None;
         }
         if GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0 {
@@ -85,23 +82,34 @@ fn shareable_window(hwnd: HWND, own_pid: u32) -> Option<(String, u32, u32)> {
         {
             return None;
         }
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid == own_pid {
-            return None;
-        }
         let title = window_title(hwnd);
         if title.trim().is_empty() {
             return None;
         }
-        let mut rect = RECT::default();
-        GetClientRect(hwnd, &mut rect).ok()?;
-        let (w, h) = (
-            (rect.right - rect.left).max(0) as u32,
-            (rect.bottom - rect.top).max(0) as u32,
-        );
+        let (w, h) = window_size(hwnd)?;
         (w >= 64 && h >= 64).then_some((title, w, h))
     }
+}
+
+pub(crate) fn window_size(hwnd: HWND) -> Option<(u32, u32)> {
+    let mut rect = RECT::default();
+    // SAFETY: read-only queries on a window handle; a stale one only fails.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let mut placement = WINDOWPLACEMENT {
+                length: size_of::<WINDOWPLACEMENT>() as u32,
+                ..Default::default()
+            };
+            GetWindowPlacement(hwnd, &mut placement).ok()?;
+            rect = placement.rcNormalPosition;
+        } else {
+            GetClientRect(hwnd, &mut rect).ok()?;
+        }
+    }
+    Some((
+        (rect.right - rect.left).max(0) as u32,
+        (rect.bottom - rect.top).max(0) as u32,
+    ))
 }
 
 pub fn list() -> Vec<SourceInfo> {
@@ -137,9 +145,8 @@ pub fn list() -> Vec<SourceInfo> {
     unsafe {
         let _ = EnumWindows(Some(collect), LPARAM(&mut windows as *mut _ as isize));
     }
-    let own_pid = std::process::id();
     for hwnd in windows {
-        if let Some((title, width, height)) = shareable_window(hwnd, own_pid) {
+        if let Some((title, width, height)) = shareable_window(hwnd) {
             out.push(SourceInfo {
                 id: format!("window:{}", hwnd.0 as isize),
                 kind: SourceKind::Window,

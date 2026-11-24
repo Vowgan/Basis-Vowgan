@@ -36,9 +36,8 @@ public sealed partial class BasisGlobalIlluminationPass
     private static readonly int idRcInterval = Shader.PropertyToID("_BasisGIRCInterval");
     private static readonly int idRcGrid = Shader.PropertyToID("_BasisGIRCGrid");
     private static readonly int idRcJitter = Shader.PropertyToID("_BasisGIRCJitter");
-    private static readonly int idRcRotations = Shader.PropertyToID("_BasisGIRCRotations");
+    private static readonly int idRcSpin = Shader.PropertyToID("_BasisGIRCSpin");
     private static readonly int idRcPhase = Shader.PropertyToID("_BasisGIRCPhase");
-    [NoAutoStaticsCleanup] private static readonly System.Collections.Generic.Dictionary<float, Vector4[]> cascadeRotationTables = new System.Collections.Generic.Dictionary<float, Vector4[]>();
 
     [NoAutoStaticsCleanup] private static readonly ProfilingSampler samplerCascades = new ProfilingSampler("Basis GI Radiance Cascades");
     [NoAutoStaticsCleanup] private static readonly float[] cascadeSolidAngles = ComputeCascadeSolidAngles();
@@ -133,24 +132,13 @@ public sealed partial class BasisGlobalIlluminationPass
         rotation = Quaternion.Slerp(Quaternion.identity, uniform, Mathf.Clamp01(amount));
     }
 
-    public static Vector4[] CascadeRotationTable(float amount)
-    {
-        if (cascadeRotationTables.TryGetValue(amount, out Vector4[] table)) { return table; }
-        table = new Vector4[CascadeJitterPeriod * 3];
-        for (int index = 0; index < CascadeJitterPeriod; index++)
-        {
-            CascadeJitter(index, amount, 1, out _, out Quaternion rotation);
-            Matrix4x4 matrix = Matrix4x4.Rotate(rotation);
-            for (int row = 0; row < 3; row++) { table[index * 3 + row] = matrix.GetRow(row); }
-        }
-        cascadeRotationTables[amount] = table;
-        return table;
-    }
-
     private void RecordRadianceCascades(RenderGraph renderGraph, UniversalResourceData resourceData, BasisGlobalIlluminationSettings settings,
         in RenderTextureDescriptor tracedDescriptor, in RenderTextureDescriptor descriptor, TextureHandle sceneColor, TextureHandle tracedDepth,
-        TextureHandle normals, TextureHandle traced, int tracedWidth, int tracedHeight, int frame, int emitterCount, in BasisGlobalIlluminationRayTracer.SkyBinding sky, bool alternateEyes)
+        TextureHandle normals, TextureHandle traced, int tracedWidth, int tracedHeight, int frame, int emitterCount, in BasisGlobalIlluminationRayTracer.SkyBinding sky, bool alternateEyes, out TextureHandle tracedNormal)
     {
+        RenderTextureDescriptor tracedNormalDescriptor = tracedDescriptor;
+        tracedNormalDescriptor.graphicsFormat = GraphicsFormat.R8G8B8A8_UNorm;
+        tracedNormal = UniversalRenderer.CreateRenderGraphTexture(renderGraph, tracedNormalDescriptor, "_BasisGITracedNormal", false, FilterMode.Point, TextureWrapMode.Clamp);
         int spacing = Mathf.Max(1, settings.ResolvedCascadeSpacing());
         bool nearField = settings.worldSpace && worldAlbedo != null;
         int requested = nearField && !settings.cascadeOverride ? Mathf.Max(2, settings.ResolvedCascadeCount() - 1) : settings.ResolvedCascadeCount();
@@ -160,7 +148,6 @@ public sealed partial class BasisGlobalIlluminationPass
         float firstInterval = CascadeInterval(0, cascades, reach).y;
         float jitterAmount = settings.temporalFilter ? settings.jitter : 0f;
         CascadeJitter(frame, jitterAmount, spacing, out Vector2 jitter, out _);
-        Vector4[] rotationTable = CascadeRotationTable(jitterAmount);
         float rotationPhase = frame % CascadeJitterPeriod;
         float skipEye = SkipEyeFor(alternateEyes, descriptor, frame, false);
 
@@ -219,7 +206,7 @@ public sealed partial class BasisGlobalIlluminationPass
             int cascadeSpacing = spacing << cascade, resolution = CascadeDirections << cascade;
             int gridWidth = (tracedWidth + cascadeSpacing - 1) / cascadeSpacing, gridHeight = (tracedHeight + cascadeSpacing - 1) / cascadeSpacing;
             atlasWidth = Mathf.Max(atlasWidth, gridWidth * resolution);
-            atlasHeight = Mathf.Max(atlasHeight, gridHeight * resolution);
+            atlasHeight = Mathf.Max(atlasHeight, gridHeight * resolution / 2);
             probeDescriptor.width = gridWidth;
             probeDescriptor.height = gridHeight;
             cascadeProbes[cascade] = UniversalRenderer.CreateRenderGraphTexture(renderGraph, probeDescriptor, "_BasisGIRCProbes" + cascade, false, FilterMode.Point, TextureWrapMode.Clamp);
@@ -280,7 +267,7 @@ public sealed partial class BasisGlobalIlluminationPass
                 passData.rcInterval = new Vector4(firstInterval, CascadePenumbra * spacing, steps, frame % 64);
                 passData.rcGrid = new Vector4(gridWidth, gridHeight, upperWidth, upperHeight);
                 passData.rcJitter = new Vector4(jitter.x, jitter.y, atlasWidth, atlasHeight);
-                passData.rcRotations = rotationTable;
+                passData.rcSpin = jitterAmount;
                 passData.rcPhase = rotationPhase;
                 passData.skipEye = skipEye;
                 System.Array.Copy(cascadeLevels, passData.rcLevels, CascadeLevels);
@@ -290,6 +277,7 @@ public sealed partial class BasisGlobalIlluminationPass
                 builder.UseTexture(color1); builder.UseTexture(color2); builder.UseTexture(color3);
                 builder.UseTexture(depth1); builder.UseTexture(depth2); builder.UseTexture(depth3);
                 builder.UseTexture(cascadeProbes[cascade]);
+                builder.UseTexture(resourceData.cameraDepthTexture);
                 if (hasUpper) { builder.UseTexture(cascadeProbes[cascade + 1]); builder.UseTexture(upper); }
                 builder.AllowGlobalStateModification(true);
                 builder.SetRenderFunc((PassData data, RasterGraphContext context) => Execute(data, context));
@@ -318,7 +306,7 @@ public sealed partial class BasisGlobalIlluminationPass
             passData.rcProbes = cascadeProbes[0];
             passData.rcCascade = new Vector4(0f, spacing, CascadeDirections, 0f);
             passData.rcGrid = new Vector4(baseWidth, baseHeight, 0f, 0f);
-            passData.rcRotations = rotationTable;
+            passData.rcSpin = jitterAmount;
             passData.rcPhase = rotationPhase;
             passData.skipEye = skipEye;
             builder.SetRenderAttachment(sh0, 0, AccessFlags.WriteAll);
@@ -346,6 +334,7 @@ public sealed partial class BasisGlobalIlluminationPass
             passData.rcJitter = new Vector4(jitter.x, jitter.y, 0f, 0f);
             passData.skipEye = skipEye;
             builder.SetRenderAttachment(traced, 0, AccessFlags.WriteAll);
+            builder.SetRenderAttachment(tracedNormal, 1, AccessFlags.WriteAll);
             builder.UseTexture(cascadeProbes[0]);
             builder.UseTexture(sh0); builder.UseTexture(sh1); builder.UseTexture(sh2); builder.UseTexture(sh3);
             builder.UseTexture(resourceData.cameraDepthTexture);
@@ -366,7 +355,7 @@ public sealed partial class BasisGlobalIlluminationPass
         passData.tracedDepth = TextureHandle.nullHandle;
         passData.tracedDepthValid = false;
         passData.rcCascade = passData.rcInterval = passData.rcGrid = passData.rcJitter = Vector4.zero;
-        passData.rcRotations = CascadeRotationTable(0f);
+        passData.rcSpin = 0f;
         passData.rcPhase = 0f;
         passData.skipEye = -1f;
     }
@@ -400,7 +389,7 @@ public sealed partial class BasisGlobalIlluminationPass
         cmd.SetGlobalVector(idRcInterval, data.rcInterval);
         cmd.SetGlobalVector(idRcGrid, data.rcGrid);
         cmd.SetGlobalVector(idRcJitter, data.rcJitter);
-        cmd.SetGlobalVectorArray(idRcRotations, data.rcRotations);
+        cmd.SetGlobalFloat(idRcSpin, data.rcSpin);
         cmd.SetGlobalFloat(idRcPhase, data.rcPhase);
         cmd.SetGlobalFloat(idSkipEye, data.skipEye);
     }

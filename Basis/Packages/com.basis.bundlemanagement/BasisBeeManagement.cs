@@ -276,28 +276,16 @@ public static class BasisBeeManagement
             await SaveMetaIfNeeded(wrapper, shouldUseOnDiskMeta, didForceRedownload, output.Item1.Platform);
             return;
         }
-        IEnumerable<AssetBundle> AssetBundles = AssetBundle.GetAllLoadedAssetBundles();
-        foreach (AssetBundle assetBundle in AssetBundles)
+        if (output.Item1 == null || output.Item1.AssetToLoadName == null)
         {
-            if (output.Item1 == null || output.Item1.AssetToLoadName == null)
-            {
-                throw new Exception($"Missing AssetToName! in obtained file! corrupted?");
-            }
-            else
-            {
-                string AssetToLoadName = output.Item1.AssetToLoadName;
-                if (assetBundle != null && assetBundle.Contains(AssetToLoadName))
-                {
-                    wrapper.AssetBundle = assetBundle;
-                    #if UNITY_BUNDLEUNLOAD
-                    wrapper.IsBundleBackingStoreReleased = false;
-                    #endif
-                    BasisDebug.Log($"we already have this AssetToLoadName in our loaded bundles using that instead! {AssetToLoadName}");
-                    PrepareEmbeddedGraphicsStates(wrapper, output.Item1, output.Item2);
-                    await SaveMetaIfNeeded(wrapper, shouldUseOnDiskMeta, didForceRedownload, output.Item1.Platform);
-                    return;
-                }
-            }
+            throw new Exception($"Missing AssetToName! in obtained file! corrupted?");
+        }
+        if (TryAdoptLoadedBundle(wrapper, output.Item1.AssetToLoadName))
+        {
+            BasisDebug.Log($"we already have this AssetToLoadName in our loaded bundles using that instead! {output.Item1.AssetToLoadName}");
+            PrepareEmbeddedGraphicsStates(wrapper, output.Item1, output.Item2);
+            await SaveMetaIfNeeded(wrapper, shouldUseOnDiskMeta, didForceRedownload, output.Item1.Platform);
+            return;
         }
         BasisDebug.Log("Calling Load Request", BasisDebug.LogTag.System);
         try
@@ -328,11 +316,12 @@ public static class BasisBeeManagement
 
                 if (bundleRequest == null || bundleRequest.assetBundle == null)
                 {
-                    throw new Exception("AssetBundle creation failed after attempting to refresh the cached bundle.");
+                    throw new Exception(LoadedByOtherSource(output.Item1.AssetToLoadName) ? "AssetBundle creation failed: the same bundle is already loaded from another source, which this content cannot share." : "AssetBundle creation failed after attempting to refresh the cached bundle.");
                 }
             }
 
             wrapper.AssetBundle = bundleRequest.assetBundle;
+            RegisterBundleSource(bundleRequest.assetBundle, SourceKeyOf(wrapper));
             #if UNITY_BUNDLEUNLOAD
             wrapper.IsBundleBackingStoreReleased = false;
             #endif
@@ -346,6 +335,49 @@ public static class BasisBeeManagement
             BasisDebug.LogError(ex);
             throw;
         }
+    }
+    public static async Task<string> DownloadToCache(BasisTrackedBundleWrapper wrapper, BasisProgressReport report, CancellationToken cancellationToken, long MaxDownloadSizeInBytes = 4L * 1024 * 1024 * 1024)
+    {
+        string beeLocation = wrapper.LoadableBundle.BasisRemoteBundleEncrypted.RemoteBeeFileLocation;
+        if (wrapper.LoadableBundle.BasisRemoteBundleEncrypted.IsNetworkSourced && !BasisServerHostedBee.IsHostedUrl(beeLocation) && !Basis.Scripts.Common.BasisUrlSecurity.IsHttpUrlAllowed(beeLocation, out string locationError))
+        {
+            return $"Refusing networked content location: {locationError}";
+        }
+        var (isMetaOnDisc, metaInfo) = await BasisLoadHandler.IsMetaDataOnDiscAsync(beeLocation);
+        bool useDisc = isMetaOnDisc;
+        if (useDisc && !HasCompatibleDownloadedPlatform(metaInfo) && !string.IsNullOrEmpty(metaInfo.DownloadedPlatform))
+        {
+            useDisc = false;
+        }
+        if (useDisc && !await CacheIsCurrentForRequestedVersionAsync(wrapper, metaInfo, beeLocation, evictStaleCache: false, cancellationToken))
+        {
+            useDisc = false;
+        }
+        BasisBundleGenerated generated = null;
+        string error = string.Empty;
+        bool hasPayload = false, downloaded = false;
+        if (useDisc)
+        {
+            var verified = await BasisBundleManagement.LocalVerifyBundleConnector(wrapper, metaInfo.StoredLocal, report, cancellationToken);
+            generated = verified.Generated;
+            hasPayload = verified.SectionLength > 0;
+            error = verified.ErrorMessage;
+        }
+        if (generated == null || !hasPayload)
+        {
+            var output = await BasisBundleManagement.DownloadLoadBundleConnector(wrapper, report, cancellationToken, MaxDownloadSizeInBytes);
+            generated = output.Generated;
+            hasPayload = output.Section.HasPayload;
+            error = output.ErrorMessage;
+            downloaded = true;
+        }
+        if (cancellationToken.IsCancellationRequested) throw new OperationCanceledException(cancellationToken);
+        if (generated == null || !hasPayload || !string.IsNullOrEmpty(error))
+        {
+            return string.IsNullOrEmpty(error) ? "The download came back empty." : error;
+        }
+        await SaveMetaIfNeeded(wrapper, useDisc, downloaded, generated.Platform);
+        return string.Empty;
     }
     /// <summary>
     /// Loads a BEE that lives on the local filesystem (no download, no on-disc cache copy).
@@ -382,51 +414,78 @@ public static class BasisBeeManagement
             throw new Exception("Missing AssetToLoadName in local bee file! corrupted?");
         }
 
-        foreach (AssetBundle assetBundle in AssetBundle.GetAllLoadedAssetBundles())
+        if (TryAdoptLoadedBundle(wrapper, assetToLoadName))
         {
-            if (assetBundle != null && assetBundle.Contains(assetToLoadName))
-            {
-                wrapper.AssetBundle = assetBundle;
-                #if UNITY_BUNDLEUNLOAD
-                wrapper.IsBundleBackingStoreReleased = false;
-                #endif
-                BasisDebug.Log($"Reusing already-loaded AssetBundle for {assetToLoadName}");
-                PrepareEmbeddedGraphicsStates(wrapper, output.Item1, output.Item2);
-                return;
-            }
+            BasisDebug.Log($"Reusing already-loaded AssetBundle for {assetToLoadName}");
+            PrepareEmbeddedGraphicsStates(wrapper, output.Item1, output.Item2);
+            return;
         }
 
         AssetBundleCreateRequest bundleRequest = await BasisEncryptionToData.GenerateBundleFromFile(wrapper.LoadableBundle.UnlockPassword, BasisEncryptionToData.AssetBundlePart(output.Item1, output.Item2), output.Item1.AssetBundleCRC, report.Stage(key, 5, 100), version => wrapper.BuiltWithUnityVersion = version);
         if (bundleRequest == null || bundleRequest.assetBundle == null)
         {
-            throw new Exception($"AssetBundle creation failed for local bee file {localBeePath}.");
+            throw new Exception(LoadedByOtherSource(assetToLoadName) ? $"AssetBundle creation failed for local bee file {localBeePath}: the same bundle is already loaded from another source." : $"AssetBundle creation failed for local bee file {localBeePath}.");
         }
 
         wrapper.AssetBundle = bundleRequest.assetBundle;
+        RegisterBundleSource(bundleRequest.assetBundle, SourceKeyOf(wrapper));
         #if UNITY_BUNDLEUNLOAD
         wrapper.IsBundleBackingStoreReleased = false;
         #endif
         PrepareEmbeddedGraphicsStates(wrapper, output.Item1, output.Item2);
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AssetBundle, string> bundleSources = new System.Runtime.CompilerServices.ConditionalWeakTable<AssetBundle, string>();
+    public static string SourceKeyOf(BasisTrackedBundleWrapper wrapper)
+    {
+        return BasisIOManagement.CanonicalizeRemoteUrl(wrapper?.LoadableBundle?.BasisRemoteBundleEncrypted?.RemoteBeeFileLocation);
+    }
+    public static void RegisterBundleSource(AssetBundle bundle, string sourceKey)
+    {
+        if (bundle == null || string.IsNullOrEmpty(sourceKey)) return;
+        lock (bundleSources)
+        {
+            bundleSources.Remove(bundle);
+            bundleSources.Add(bundle, sourceKey);
+        }
+    }
+    public static AssetBundle FindLoadedBundleForSource(string sourceKey, string assetToLoadName)
+    {
+        if (string.IsNullOrEmpty(sourceKey) || string.IsNullOrEmpty(assetToLoadName)) return null;
+        foreach (AssetBundle assetBundle in AssetBundle.GetAllLoadedAssetBundles())
+        {
+            if (assetBundle == null) continue;
+            string owner;
+            lock (bundleSources)
+            {
+                if (!bundleSources.TryGetValue(assetBundle, out owner)) continue;
+            }
+            if (string.Equals(owner, sourceKey, StringComparison.Ordinal) && assetBundle.Contains(assetToLoadName)) return assetBundle;
+        }
+        return null;
+    }
+    private static bool LoadedByOtherSource(string assetToLoadName)
+    {
+        if (string.IsNullOrEmpty(assetToLoadName)) return false;
+        foreach (AssetBundle assetBundle in AssetBundle.GetAllLoadedAssetBundles())
+        {
+            if (assetBundle != null && assetBundle.Contains(assetToLoadName)) return true;
+        }
+        return false;
+    }
     private static bool TryAdoptLoadedBundle(BasisTrackedBundleWrapper wrapper, string assetToLoadName)
     {
-        if (string.IsNullOrEmpty(assetToLoadName))
+        AssetBundle assetBundle = FindLoadedBundleForSource(SourceKeyOf(wrapper), assetToLoadName);
+        if (assetBundle == null)
         {
             return false;
         }
-        foreach (AssetBundle assetBundle in AssetBundle.GetAllLoadedAssetBundles())
-        {
-            if (assetBundle != null && assetBundle.Contains(assetToLoadName))
-            {
-                wrapper.AssetBundle = assetBundle;
-                #if UNITY_BUNDLEUNLOAD
-                wrapper.IsBundleBackingStoreReleased = false;
-                #endif
-                return true;
-            }
-        }
-        return false;
+        wrapper.AssetBundle = assetBundle;
+        #if UNITY_BUNDLEUNLOAD
+        wrapper.IsBundleBackingStoreReleased = false;
+        #endif
+        return true;
     }
 
     private static void PrepareEmbeddedGraphicsStates(
@@ -494,6 +553,7 @@ public static class BasisBeeManagement
     /// and if not, whether the failure was transient (network/cancel) or fatal (missing/corrupt).</returns>
     public static async Task<BasisMetaLoadResult> HandleMetaOnlyLoad(BasisTrackedBundleWrapper wrapper, BasisProgressReport report, CancellationToken cancellationToken)
     {
+        await BasisBeeKeyGrant.EnsureResolvedAsync(wrapper?.LoadableBundle, cancellationToken);
         string beeLocation = wrapper.LoadableBundle.BasisRemoteBundleEncrypted.RemoteBeeFileLocation;
         bool networkSourced = wrapper.LoadableBundle.BasisRemoteBundleEncrypted.IsNetworkSourced;
         if (networkSourced && !BasisServerHostedBee.IsHostedUrl(beeLocation) && !Basis.Scripts.Common.BasisUrlSecurity.IsHttpUrlAllowed(beeLocation, out string locationError))

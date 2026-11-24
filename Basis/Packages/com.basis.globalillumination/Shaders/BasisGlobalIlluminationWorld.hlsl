@@ -19,7 +19,7 @@ Texture3D<float4> _BasisGIVoxAlbedo;
 
 #ifndef BASISGI_WORLD_SPECULAR_DECLARED
 #define BASISGI_WORLD_SPECULAR_DECLARED
-TEXTURE3D(_BasisGIWorldSpecular);
+TEXTURE2D_ARRAY(_BasisGIWorldSpecular);
 float4 _BasisGIWorldSpecularParams;
 #endif
 
@@ -40,6 +40,26 @@ int BasisGIWorldLevelAt(float3 positionWS, float marginProbes)
         if (all(local >= margin) && all(local <= size - margin)) { return level; }
     }
     return -1;
+}
+
+#define BASISGI_WORLD_SEAM_PROBES 3.0
+
+float BasisGIWorldLevelKeep(float3 positionWS, float marginProbes, int level)
+{
+    int levels = BasisGIWorldLevels();
+    if (level < 0 || level >= levels - 1) { return 1.0; }
+    float voxels = _BasisGIWorldParams.y;
+    float4 box = _BasisGIWorldLevel[level];
+    float margin = box.w * 2.0 * marginProbes;
+    float3 local = positionWS - box.xyz;
+    float3 inner = min(local - margin, box.w * voxels - margin - local);
+    float keep = saturate(min(inner.x, min(inner.y, inner.z)) / (box.w * 2.0 * BASISGI_WORLD_SEAM_PROBES));
+    if (keep >= 1.0) { return 1.0; }
+    float4 next = _BasisGIWorldLevel[level + 1];
+    float nextMargin = next.w * 2.0 * marginProbes;
+    float3 nextLocal = positionWS - next.xyz;
+    if (any(nextLocal < nextMargin) || any(nextLocal > next.w * voxels - nextMargin)) { return 1.0; }
+    return keep;
 }
 
 int3 BasisGIWorldWrap(int3 index, int count)
@@ -64,6 +84,23 @@ bool BasisGIWorldBlocked(float3 positionWS, int level)
     if (any(voxel < 0) || any(voxel >= (int)voxels)) { return false; }
     voxel.z += level * (int)voxels;
     return _BasisGIVoxAlbedo.Load(int4(voxel, 0)).a > 0.5;
+}
+
+SamplerState sampler_basisgi_world_linear_clamp;
+
+/// <summary>How open the space at a point is, from the filtered voxel occupancy rather than one voxel.
+/// A single voxel lookup switched a probe fully on or off as the point stepped from voxel to voxel,
+/// and every surface sampling the probes showed that as a grid of blocks.</summary>
+float BasisGIWorldOpen(float3 positionWS, int level)
+{
+    float4 box = _BasisGIWorldLevel[level];
+    float voxels = _BasisGIWorldParams.y;
+    float3 local = (positionWS - box.xyz) / box.w;
+    if (any(local < 0.0) || any(local >= voxels)) { return 1.0; }
+    local = clamp(local, 0.5, voxels - 0.5);
+    local.z += level * voxels;
+    float occupancy = _BasisGIVoxAlbedo.SampleLevel(sampler_basisgi_world_linear_clamp, local / float3(voxels, voxels, voxels * BasisGIWorldLevels()), 0).a;
+    return saturate((0.6 - occupancy) * 5.0);
 }
 
 struct BasisGIWorldSH
@@ -104,11 +141,10 @@ BasisGIWorldSH BasisGIWorldSampleSH(float3 positionWS, int level)
         float weight = trilinear.x * trilinear.y * trilinear.z * c0.a;
         if (weight <= 1e-5) { continue; }
         float3 probeWS = ((float3)probe + 0.5) * spacing;
-        if (BasisGIWorldBlocked((positionWS + probeWS) * 0.5, level))
-        {
-            anyHidden = true;
-            continue;
-        }
+        float open = BasisGIWorldOpen((positionWS + probeWS) * 0.5, level);
+        if (open < 1.0) { anyHidden = true; }
+        weight *= open;
+        if (weight <= 1e-5) { continue; }
         sh.c0 += float4(c0.rgb, 1.0) * weight;
         sh.cx += LOAD_TEXTURE3D(_BasisGIWorldSH1, slot).rgb * weight;
         sh.cy += LOAD_TEXTURE3D(_BasisGIWorldSH2, slot).rgb * weight;
@@ -133,6 +169,24 @@ BasisGIWorldSH BasisGIWorldSampleSH(float3 positionWS, int level)
     return sh;
 }
 
+BasisGIWorldSH BasisGIWorldSampleSHSeamless(float3 positionWS, int level, float marginProbes)
+{
+    BasisGIWorldSH sh = BasisGIWorldSampleSH(positionWS, level);
+    float keep = BasisGIWorldLevelKeep(positionWS, marginProbes, level);
+    UNITY_BRANCH
+    if (keep < 1.0)
+    {
+        BasisGIWorldSH coarse = BasisGIWorldSampleSH(positionWS, level + 1);
+        if (sh.c0.a <= 0.0) { keep = 0.0; }
+        else if (coarse.c0.a <= 0.0) { keep = 1.0; }
+        sh.c0 = lerp(coarse.c0, sh.c0, keep);
+        sh.cx = lerp(coarse.cx, sh.cx, keep);
+        sh.cy = lerp(coarse.cy, sh.cy, keep);
+        sh.cz = lerp(coarse.cz, sh.cz, keep);
+    }
+    return sh;
+}
+
 float3 BasisGIWorldRadianceSH(BasisGIWorldSH sh, float3 direction)
 {
     float3 value = sh.c0.rgb * BASISGI_WORLD_SH_Y0 + (sh.cx * direction.x + sh.cy * direction.y + sh.cz * direction.z) * BASISGI_WORLD_SH_Y1;
@@ -150,7 +204,7 @@ float4 BasisGIWorldRadiance(float3 positionWS, float3 direction)
     if (!BasisGIWorldValid()) { return float4(0.0, 0.0, 0.0, 0.0); }
     int level = BasisGIWorldLevelAt(positionWS, 1.0);
     if (level < 0) { return float4(0.0, 0.0, 0.0, 0.0); }
-    BasisGIWorldSH sh = BasisGIWorldSampleSH(positionWS, level);
+    BasisGIWorldSH sh = BasisGIWorldSampleSHSeamless(positionWS, level, 1.0);
     return float4(BasisGIWorldRadianceSH(sh, direction), sh.c0.a);
 }
 

@@ -2,14 +2,55 @@
 #define BASIS_GLOBAL_ILLUMINATION_DENOISE_INCLUDED
 
 #include "./BasisGlobalIlluminationCommon.hlsl"
+#include "./BasisGlobalIlluminationWorld.hlsl"
 
 float4 _BasisGIBlurAxis;
+
+/// The most light a surface may hand back into the next bounce, per channel, as a share of the light that
+/// arrived on it. Under one the feedback converges; Intensity and Saturation above one used to push it past,
+/// and the bounce grew until it sat on the clamps.
+#define BASISGI_BOUNCE_LOOP_GAIN 0.85
 
 struct BasisGITemporalOutput
 {
     float4 indirect : SV_Target0;
     float4 stats : SV_Target1;
 };
+
+float BasisGIWorldChangeInLevel(float3 positionWS, int level)
+{
+    // Blended across the eight surrounding probes like the lighting itself. Reading only the nearest probe
+    // reset the history over a whole probe cell with hard edges, and that box was what lit up.
+    int probes = (int)_BasisGIWorldParams.z;
+    float spacing = _BasisGIWorldLevel[level].w * 2.0;
+    float3 grid = positionWS / spacing - 0.5;
+    int3 cell = (int3)floor(grid);
+    float3 fraction = grid - (float3)cell;
+    int slab = (int)(_BasisGIWorldSHParams.x * _BasisGIWorldSHParams.y) + level * probes;
+    float change = 0.0;
+    UNITY_UNROLL
+    for (int index = 0; index < 8; index++)
+    {
+        int3 offset = int3(index & 1, (index >> 1) & 1, index >> 2);
+        int3 slot = BasisGIWorldWrap(cell + offset, probes);
+        slot.z += slab;
+        float3 trilinear = lerp(1.0 - fraction, fraction, (float3)offset);
+        change += LOAD_TEXTURE3D(_BasisGIWorldSH1, slot).a * trilinear.x * trilinear.y * trilinear.z;
+    }
+    return change;
+}
+
+float BasisGIWorldChangeAt(float3 positionWS)
+{
+    if (!BasisGIWorldValid()) { return 0.0; }
+    int level = BasisGIWorldLevelAt(positionWS, 1.0);
+    if (level < 0) { return 0.0; }
+    float change = BasisGIWorldChangeInLevel(positionWS, level);
+    float keep = BasisGIWorldLevelKeep(positionWS, 1.0, level);
+    UNITY_BRANCH
+    if (keep < 1.0) { change = lerp(BasisGIWorldChangeInLevel(positionWS, level + 1), change, keep); }
+    return change;
+}
 
 float4 BasisGILoadIndirect(float2 uv)
 {
@@ -122,6 +163,8 @@ BasisGINeighbourhood BasisGIGather(float2 uv, float3 centrePosition, float3 cent
     bool fast = basis.usable && _BasisGITracedDepthValid >= 0.5;
 
     float4 centre = BasisGILoadIndirect(uv);
+    bool facingUsable = _BasisGITracedNormalValid >= 0.5;
+    float3 facingNormal = facingUsable ? BasisGITracedNormal(uv) : float3(0.0, 0.0, 0.0);
     float4 weighted = centre;
     float4 weightedSquares = centre * centre;
     float weightSum = 1.0;
@@ -144,15 +187,25 @@ BasisGINeighbourhood BasisGIGather(float2 uv, float3 centrePosition, float3 cent
             {
                 float2 sampleDepth = BasisGISampleTracedDepth(sampleUv);
                 if (BasisGITracedIsSky(sampleDepth)) { continue; }
-                plane = BasisGIPlaneDistance(basis, uvOffset, sampleDepth.r);
+                float sampleEye = sampleDepth.r;
+                UNITY_BRANCH
+                if (sampleDepth.g - sampleDepth.r > planeScale * 0.25)
+                {
+                    float anchorRaw = BasisGISampleRawDepth(BasisGITracedAnchorUv(sampleUv));
+                    if (BasisGIIsSky(anchorRaw)) { continue; }
+                    sampleEye = BasisGILinearEyeDepth(anchorRaw);
+                }
+                plane = BasisGIPlaneDistance(basis, uvOffset, sampleEye);
             }
             else
             {
-                float sampleRaw = BasisGISampleRawDepth(sampleUv);
+                float sampleRaw = BasisGISampleRawDepth(BasisGITracedAnchorUv(sampleUv));
                 if (BasisGIIsSky(sampleRaw)) { continue; }
                 plane = abs(dot(centreNormal, BasisGIWorldPosition(sampleUv, sampleRaw) - centrePosition));
             }
             float weight = exp(-plane / planeScale);
+            UNITY_BRANCH
+            if (facingUsable) { weight *= BasisGITracedFacing(facingNormal, sampleUv); }
 
             float4 neighbour = BasisGILoadIndirect(sampleUv);
             weighted += neighbour * weight;
@@ -174,12 +227,15 @@ BasisGITemporalOutput BasisGITemporal(float2 uv)
 {
     BasisGITemporalOutput output;
 
-    float rawDepth = BasisGISampleRawDepth(uv);
+    float rawDepth = BasisGISampleRawDepth(BasisGITracedAnchorUv(uv));
     float eyeDepth = BasisGILinearEyeDepth(rawDepth);
     float3 worldPosition = BasisGIWorldPosition(uv, rawDepth);
     // Taken before any early out: screen space derivatives are only meaningful where the whole quad agrees
     // on whether to take them.
-    float3 planeNormal = BasisGIPlaneNormal(worldPosition);
+    float3 planeNormal = BasisGITracedPlaneNormal(uv, worldPosition, rawDepth, eyeDepth);
+    float planeFacing = max(abs(dot(planeNormal, normalize(worldPosition - UNITY_MATRIX_I_V._m03_m13_m23))), 0.1);
+    float planeSlope = eyeDepth * _BasisGITracedTexelSize.y * 2.0 / abs(UNITY_MATRIX_P._m11) * sqrt(1.0 - planeFacing * planeFacing) / planeFacing;
+    float depthSlope = min(max(abs(ddx(eyeDepth)), abs(ddy(eyeDepth))), planeSlope * 1.5);
 
     // The reconstruction has to happen up here, above every early out, because the pixels that need it
     // most are the ones that take those exits - a pixel with no history behind it is handed straight to
@@ -254,17 +310,53 @@ BasisGITemporalOutput BasisGITemporal(float2 uv)
     }
     if (!onScreen) { return output; }
 
-    float4 historyStats = BasisGILoadHistoryStats(previousUv);
-    if (historyStats.r <= 0.0) { return output; }
-    // The depth gate asks "is this still the same surface" - the right question for an accumulation
-    // anchored to its surface, and the wrong one for a reflection, whose history was deliberately fetched
-    // from wherever the virtual image sat last frame: a different point of the mirror, at a different
-    // surface depth, holding exactly the history wanted. The clip box below is what rejects a stale
-    // reflection instead.
-    float relativeDelta = specular ? 0.0 : abs(historyStats.r - eyeDepth) / max(eyeDepth, BASISGI_EPSILON);
-    if (relativeDelta > BASISGI_DEPTH_REJECTION) { return output; }
-
-    float4 history = BasisGILoadHistory(previousUv);
+    float4 historyStats;
+    float4 history;
+    float flagged = 0.0;
+    UNITY_BRANCH
+    if (!specular)
+    {
+#if defined(_BASISGI_MOTION_VECTORS)
+        float expected = eyeDepth;
+#else
+        float expected = mul(BasisGIPreviousViewProjection(), float4(worldPosition, 1.0)).w;
+#endif
+        float tolerance = expected * BASISGI_DEPTH_REJECTION * 0.5 + depthSlope * 1.5;
+        float2 coordinate = previousUv * _BasisGITracedTexelSize.zw - 0.5;
+        int2 baseTexel = (int2)floor(coordinate);
+        float2 fraction = coordinate - (float2)baseTexel;
+        int2 limit = int2(_BasisGITracedTexelSize.zw) - 1;
+        float4 historySum = float4(0.0, 0.0, 0.0, 0.0);
+        float4 statsSum = float4(0.0, 0.0, 0.0, 0.0);
+        float weightSum = 0.0;
+        UNITY_UNROLL
+        for (int tap = 0; tap < 4; tap++)
+        {
+            int2 offset = int2(tap & 1, tap >> 1);
+            int2 texel = clamp(baseTexel + offset, int2(0, 0), limit);
+            float4 tapStats = LOAD_TEXTURE2D_X(_BasisGIHistoryStats, texel);
+            float2 bilinear = lerp(1.0 - fraction, fraction, (float2)offset);
+            float weight = bilinear.x * bilinear.y * (tapStats.r > 0.0 && abs(tapStats.r - expected) <= tolerance ? 1.0 : 0.0);
+            historySum += LOAD_TEXTURE2D_X(_BasisGIHistory, texel) * weight;
+            flagged += tapStats.a < 0.0 ? weight : 0.0;
+            tapStats.a = abs(tapStats.a);
+            statsSum += tapStats * weight;
+            weightSum += weight;
+        }
+        if (weightSum < 0.05) { return output; }
+        float inverse = 1.0 / weightSum;
+        history = historySum * inverse;
+        historyStats = statsSum * inverse;
+        historyStats.r = eyeDepth;
+        flagged *= inverse;
+    }
+    else
+    {
+        historyStats = BasisGILoadHistoryStats(previousUv);
+        if (historyStats.r <= 0.0) { return output; }
+        historyStats.a = abs(historyStats.a);
+        history = BasisGILoadHistory(previousUv);
+    }
 
 #if defined(_BASISGI_NEIGHBOURHOOD_CLAMP)
     // Variance clipping rather than a min/max box. At one or two rays per pixel the neighbourhood's extremes
@@ -283,22 +375,36 @@ BasisGITemporalOutput BasisGITemporal(float2 uv)
     // samples are really behind the mean rather than how many taps were offered: where the plane gate
     // threw most of the neighbourhood away - a corner, a silhouette - the pixel is still carrying close
     // to one tap's worth of noise, and the floor has to stay as wide as that admits.
-    float sampleCount = max(1.0, hood.samples) * max(1.0, BASISGI_RAY_COUNT);
+    float sampleCount = max(1.0, hood.samples) * (specular ? max(1.0, BASISGI_RAY_COUNT) : BasisGIPixelRayCount(worldPosition));
     float rare = BASISGI_TEMPORAL_CLIP_RARE / sampleCount;
     float4 ceiling = float4(BASISGI_FIREFLY_CLAMP.xxx, max(BASISGI_OBSCURANCE, BASISGI_EPSILON));
     float4 halfWidth = max(deviation * BASISGI_TEMPORAL_CLIP_SIGMA, rare * ceiling);
+    // The 3x3 above cannot see noise that a whole probe shares: every pixel under one probe carries the same
+    // error, the spread comes out tiny, and the box dragged the history onto that frame's error every frame -
+    // a static of probe sized cells, strongest around small bright sources. The history's own accumulated
+    // variance does see it, so the box is never narrower than that, carried into colour by the mean's hue.
+    if (!specular)
+    {
+        // Capped at a tenth of the local level and only trusted once the pixel has settled: the static is a
+        // percent or two, while a light switching or a leak through a wall is far more than a tenth and has
+        // to keep being clipped at once.
+        float settled = saturate((historyStats.g - 4.0) / 4.0);
+        float temporalSigma = min(sqrt(max(historyStats.a, 0.0)) * BASISGI_TEMPORAL_CLIP_SIGMA, 0.1 * Luminance(max(mean.rgb, 0.0))) * settled;
+        float3 hue = max(mean.rgb, 0.0) / max(Luminance(max(mean.rgb, 0.0)), 1e-3);
+        halfWidth.rgb = max(halfWidth.rgb, temporalSigma * hue);
+    }
     history = clamp(history, mean - halfWidth, mean + halfWidth);
 #endif
 
     // How many frames this pixel has been accumulating for. A freshly disoccluded pixel starts at one and
-    // takes the whole of this frame, a settled one keeps a long tail, and a shaky reprojection decays the
-    // count rather than throwing the history away outright. The response slider is the floor: it decides
+    // takes the whole of this frame and a settled one keeps a long tail. The response slider is the floor: it decides
     // where accumulation stops, and it is only reached once there is enough history to stop at.
-    float rejection = saturate(relativeDelta / max(BASISGI_DEPTH_REJECTION, BASISGI_EPSILON));
     float elapsed = !specular && _BasisGISkipEye >= 0.0 ? 2.0 : 1.0;
-    float frames = min(historyStats.g * (1.0 - rejection) + elapsed, BASISGI_TEMPORAL_MAX_FRAMES);
+    float frames = min(historyStats.g + elapsed, BASISGI_TEMPORAL_MAX_FRAMES);
     float surprise = abs(luminance - historyStats.b) / (sqrt(max(historyStats.a, 0.0)) + 0.02 * historyStats.b + BASISGI_EPSILON);
-    float change = specular ? 0.0 : saturate((surprise - 2.0) * 0.5);
+    float rawChange = specular ? 0.0 : saturate((surprise - 2.0) * 0.5);
+    float change = luminance < historyStats.b ? rawChange : rawChange * saturate(flagged * 2.0);
+    if (!specular) { change = max(change, BasisGIWorldChangeAt(worldPosition)); }
     frames = max(1.0, lerp(frames, 2.0, change));
     float response = max(rcp(max(frames, 1.0)), BASISGI_TEMPORAL_RESPONSE);
     if (elapsed > 1.0) { response = max(response, 1.0 - Sq(1.0 - BASISGI_TEMPORAL_RESPONSE)); }
@@ -318,7 +424,7 @@ BasisGITemporalOutput BasisGITemporal(float2 uv)
     float luminanceIncrement = response * luminanceDelta;
     float accumulatedMean = historyStats.b + luminanceIncrement;
     float accumulatedVariance = (1.0 - response) * (max(0.0, historyStats.a) + luminanceDelta * luminanceIncrement);
-    output.stats = float4(eyeDepth, frames, accumulatedMean, accumulatedVariance);
+    output.stats = float4(eyeDepth, frames, accumulatedMean, rawChange > 0.0 ? -max(accumulatedVariance, 1e-4) : accumulatedVariance);
     return output;
 }
 
@@ -343,11 +449,11 @@ BasisGITemporalOutput BasisGITemporal(float2 uv)
 /// </summary>
 float4 BasisGIBilateralBlur(float2 uv)
 {
-    float centreRaw = BasisGISampleRawDepth(uv);
+    float centreRaw = BasisGISampleRawDepth(BasisGITracedAnchorUv(uv));
     float centreEye = BasisGILinearEyeDepth(centreRaw);
     float3 centrePosition = BasisGIWorldPosition(uv, centreRaw);
     // Taken before any branch: screen space derivatives are only meaningful where the whole quad agrees.
-    float3 centreNormal = BasisGIPlaneNormal(centrePosition);
+    float3 centreNormal = BasisGITracedPlaneNormal(uv, centrePosition, centreRaw, centreEye);
     BasisGIPlaneBasis basis = BasisGIBuildPlaneBasis(centrePosition, centreNormal, centreEye, _BasisGITracedTexelSize.xy);
     float4 centre = BasisGILoadIndirect(uv);
 
@@ -359,8 +465,10 @@ float4 BasisGIBilateralBlur(float2 uv)
 
     float centreLuminance = Luminance(max(0.0, centre.rgb));
     float3 centreStats = BasisGIStats(uv);
-    float unresolved = BASISGI_FIREFLY_CLAMP / max(1.0, BASISGI_RAY_COUNT);
+    float unresolved = BASISGI_FIREFLY_CLAMP / BasisGIPixelRayCount(centrePosition);
 
+    bool facingUsable = _BasisGITracedNormalValid >= 0.5;
+    float3 facingNormal = facingUsable ? BasisGITracedNormal(uv) : float3(0.0, 0.0, 0.0);
     float4 total = centre;
     float weightSum = 1.0;
     int count = (int)taps;
@@ -411,6 +519,8 @@ float4 BasisGIBilateralBlur(float2 uv)
             float luminanceExponent = abs(Luminance(max(0.0, sampleValue.rgb)) - centreLuminance) / luminanceScale;
 
             float weight = exp(-(spatialExponent + plane / basis.scale + luminanceExponent));
+            UNITY_BRANCH
+            if (facingUsable) { weight *= BasisGITracedFacing(facingNormal, sampleUv); }
             total += sampleValue * weight;
             weightSum += weight;
         }
@@ -422,6 +532,16 @@ float4 BasisGIBilateralBlur(float2 uv)
 float3 BasisGIBounceCopy(float2 uv)
 {
     float3 colour = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, UnityStereoTransformScreenSpaceTex(uv), 0).rgb;
+    float2 footprint = _BasisGISourceTexelSize.zw * _BasisGITracedTexelSize.xy;
+    UNITY_BRANCH
+    if (footprint.x > 2.5)
+    {
+        float2 reach = footprint * 0.25 * _BasisGISourceTexelSize.xy;
+        colour = 0.25 * (SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, UnityStereoTransformScreenSpaceTex(uv + float2(-reach.x, -reach.y)), 0).rgb
+            + SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, UnityStereoTransformScreenSpaceTex(uv + float2(reach.x, -reach.y)), 0).rgb
+            + SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, UnityStereoTransformScreenSpaceTex(uv + float2(-reach.x, reach.y)), 0).rgb
+            + SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, UnityStereoTransformScreenSpaceTex(uv + float2(reach.x, reach.y)), 0).rgb);
+    }
 #if defined(_BASISGI_BOUNCE_FEEDBACK)
     float rawDepth = BasisGISampleRawDepth(uv);
     if (BasisGIIsSky(rawDepth) || _BasisGIHistoryValid < 0.5) { return colour; }
@@ -433,8 +553,8 @@ float3 BasisGIBounceCopy(float2 uv)
     float settledDepth = BasisGILoadHistoryStats(previousUv).r;
     if (settledDepth <= 0.0 || abs(settledDepth - eyeDepth) / max(eyeDepth, BASISGI_EPSILON) > BASISGI_DEPTH_REJECTION) { return colour; }
 
-    float3 bounce = max(0.0, BasisGILoadHistory(previousUv).rgb);
-    bounce = max(0.0, lerp(Luminance(bounce).xxx, bounce, BASISGI_SATURATION)) * _BasisGITint.rgb * BASISGI_INTENSITY;
+    float3 arriving = max(0.0, BasisGILoadHistory(previousUv).rgb);
+    float3 bounce = max(0.0, lerp(Luminance(arriving).xxx, arriving, BASISGI_SATURATION)) * _BasisGITint.rgb * BASISGI_INTENSITY;
 #if defined(_BASISGI_LIGHTMAP_MASK)
     float mask = SAMPLE_TEXTURE2D_X_LOD(_BasisGILightmapMask, sampler_BasisGILightmapMask, UnityStereoTransformScreenSpaceTex(uv), 0).r;
     bounce *= lerp(_BasisGILightmapParams.x, 1.0, mask);
@@ -443,6 +563,7 @@ float3 BasisGIBounceCopy(float2 uv)
     if (_BasisGISurfaceValid > 0.5)
     {
         float4 surface = SAMPLE_TEXTURE2D_X_LOD(_BasisGISurface, sampler_PointClamp, UnityStereoTransformScreenSpaceTex(uv), 0);
+        bounce = min(bounce, BASISGI_BOUNCE_LOOP_GAIN * arriving / max(surface.rgb, 1.0 / 255.0));
         return colour * (1.0 + Luminance(bounce) * surface.a) + bounce * surface.rgb * (1.0 - surface.a);
     }
     colour *= 1.0 + bounce;
