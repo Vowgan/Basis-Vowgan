@@ -58,7 +58,7 @@ public static class BasisGlobalIlluminationSurfaceTags
     {
         return material.IsKeywordEnabled("_EMISSION")
             && (material.globalIlluminationFlags & MaterialGlobalIlluminationFlags.EmissiveIsBlack) == 0
-            && material.HasProperty(emissionColorId)
+            && material.HasColor(emissionColorId)
             && material.GetColor(emissionColorId).maxColorComponent > 0.001f;
     }
 
@@ -125,7 +125,7 @@ public static class BasisGlobalIlluminationSurfaceTags
     {
         if ((Mask | EmissiveMask) == 0u) { return; }
         float now = Time.realtimeSinceStartup;
-        if (snapshot == null || (cursor >= snapshot.Length && now - snapshotTime >= RescanSeconds))
+        if (snapshot == null || now < snapshotTime || (cursor >= snapshot.Length && now - snapshotTime >= RescanSeconds))
         {
             snapshot = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             snapshotTime = now;

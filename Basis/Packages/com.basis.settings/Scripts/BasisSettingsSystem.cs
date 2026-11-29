@@ -89,6 +89,50 @@ namespace Basis.Scripts.Settings
         public static event Action<string, string> OnSettingChanged;
         [NoAutoStaticsCleanup] public static event Action OnSettingsFinishedChanges;
         private static int _batchDepth;
+        [NoAutoStaticsCleanup] private static Action<string, string> _changedFor;
+        [NoAutoStaticsCleanup] private static Delegate[] _changedList = Array.Empty<Delegate>();
+        [NoAutoStaticsCleanup] private static Action _finishedFor;
+        [NoAutoStaticsCleanup] private static Delegate[] _finishedList = Array.Empty<Delegate>();
+
+        private static readonly HashSet<string> _previewed = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Tells every <see cref="OnSettingChanged"/> listener about a value without storing it:
+        /// no dictionary write, no disk save, no finished-changes broadcast, no quality refresh. A
+        /// slider applying while it is dragged calls this, then commits through
+        /// <see cref="SaveString"/> on release. A commit back onto the stored value still notifies,
+        /// so listeners leave the last previewed value.
+        /// </summary>
+        public static void PreviewString(string uniqueSettingsName, string value)
+        {
+            if (!_settingsLoaded || string.IsNullOrEmpty(uniqueSettingsName) || value == null) return;
+            _previewed.Add(uniqueSettingsName);
+            RaiseSettingChanged(uniqueSettingsName, value);
+        }
+
+        private static void RaiseSettingChanged(string key, string value)
+        {
+            Action<string, string> handlers = OnSettingChanged;
+            if (!ReferenceEquals(handlers, _changedFor)) { _changedFor = handlers; _changedList = handlers == null ? Array.Empty<Delegate>() : handlers.GetInvocationList(); }
+            Delegate[] list = _changedList;
+            for (int index = 0; index < list.Length; index++)
+            {
+                try { ((Action<string, string>)list[index])(key, value); }
+                catch (Exception exception) { BasisDebug.LogError($"Settings listener {list[index].Method.DeclaringType}.{list[index].Method.Name} threw on '{key}': {exception}"); }
+            }
+        }
+
+        private static void RaiseFinishedChanges()
+        {
+            Action handlers = OnSettingsFinishedChanges;
+            if (!ReferenceEquals(handlers, _finishedFor)) { _finishedFor = handlers; _finishedList = handlers == null ? Array.Empty<Delegate>() : handlers.GetInvocationList(); }
+            Delegate[] list = _finishedList;
+            for (int index = 0; index < list.Length; index++)
+            {
+                try { ((Action)list[index])(); }
+                catch (Exception exception) { BasisDebug.LogError($"Settings listener {list[index].Method.DeclaringType}.{list[index].Method.Name} threw on finished changes: {exception}"); }
+            }
+        }
         [NoAutoStaticsCleanup] private static bool _batchSavePending;
         private static bool _batchFinishPending;
 
@@ -139,7 +183,7 @@ namespace Basis.Scripts.Settings
             }
             if (finish)
             {
-                OnSettingsFinishedChanges?.Invoke();
+                RaiseFinishedChanges();
                 ForceQualityRefresh();
             }
         }
@@ -204,11 +248,11 @@ namespace Basis.Scripts.Settings
                 KeyValuePair<string, string>[] array = settings.ToArray();
                 foreach (KeyValuePair<string, string> kv in array)
                 {
-                    OnSettingChanged?.Invoke(kv.Key, kv.Value);
+                    RaiseSettingChanged(kv.Key, kv.Value);
                 }
             }
 
-            OnSettingsFinishedChanges?.Invoke();
+            RaiseFinishedChanges();
             ForceQualityRefresh();
         }
         /// <summary>
@@ -216,7 +260,51 @@ namespace Basis.Scripts.Settings
         /// </summary>
         public static void ForceQualityRefresh()
         {
+            if (_qualityDeferDepth > 0)
+            {
+                _qualityRefreshPending = true;
+                return;
+            }
             QualitySettings.SetQualityLevel(QualitySettings.GetQualityLevel(), true);
+        }
+        private static int _qualityDeferDepth = 0;
+        private static bool _qualityRefreshPending = false;
+        public static QualityDeferScope DeferQualityRefresh()
+        {
+            _qualityDeferDepth++;
+            return new QualityDeferScope(true);
+        }
+        public readonly struct QualityDeferScope : IDisposable
+        {
+            private readonly bool _open;
+            internal QualityDeferScope(bool open)
+            {
+                _open = open;
+            }
+            public void Dispose()
+            {
+                if (!_open || _qualityDeferDepth == 0) return;
+                _qualityDeferDepth--;
+                if (_qualityDeferDepth != 0 || !_qualityRefreshPending) return;
+                _qualityRefreshPending = false;
+                ForceQualityRefresh();
+            }
+        }
+        public static void ReapplyAllSettings()
+        {
+            if (!_settingsLoaded || _freshSettingsFile || _diskWritesBlocked)
+            {
+                LoadAllSettings();
+                return;
+            }
+            FlushPendingSaves();
+            KeyValuePair<string, string>[] array = settingsData.settings.ToArray();
+            foreach (KeyValuePair<string, string> kv in array)
+            {
+                RaiseSettingChanged(kv.Key, kv.Value);
+            }
+            RaiseFinishedChanges();
+            ForceQualityRefresh();
         }
         /// <summary>
         /// Re-fires <see cref="OnSettingsFinishedChanges"/> so subscribers that read
@@ -228,17 +316,36 @@ namespace Basis.Scripts.Settings
         /// </summary>
         public static void NotifyFinishedChanges()
         {
-            OnSettingsFinishedChanges?.Invoke();
+            RaiseFinishedChanges();
             ForceQualityRefresh();
         }
         /// <summary>Re-applies current settings to live targets without forcing a quality refresh.</summary>
         public static void ReapplySettings()
         {
-            OnSettingsFinishedChanges?.Invoke();
+            RaiseFinishedChanges();
         }
         public static bool HasSaveData(string uniqueSettingsName)
         {
             return settingsData.settings.TryGetValue(uniqueSettingsName, out var existing);
+        }
+        public static bool TryLoadString(string uniqueSettingsName, out string value)
+        {
+            return settingsData.settings.TryGetValue(uniqueSettingsName, out value);
+        }
+        public static void NotifySettingChanged(string uniqueSettingsName)
+        {
+            if (!_settingsLoaded || !settingsData.settings.TryGetValue(uniqueSettingsName, out string value))
+            {
+                return;
+            }
+            RaiseSettingChanged(uniqueSettingsName, value);
+            if (_batchDepth > 0)
+            {
+                _batchFinishPending = true;
+                return;
+            }
+            RaiseFinishedChanges();
+            ForceQualityRefresh();
         }
         /// <summary>
         /// returns true when we save to disc the change, false does not mean a failure read the code!
@@ -258,6 +365,10 @@ namespace Basis.Scripts.Settings
                     settingsData.settings[uniqueSettingsName] = value;
                     changed = true;
                 }
+                else if (_previewed.Remove(uniqueSettingsName))
+                {
+                    RaiseSettingChanged(uniqueSettingsName, value);
+                }
                 else
                 {
                     BasisDebug.Log($"{uniqueSettingsName} is already set to {value}");
@@ -268,6 +379,7 @@ namespace Basis.Scripts.Settings
                 settingsData.settings[uniqueSettingsName] = value;
                 changed = true;
             }
+            if (changed) _previewed.Remove(uniqueSettingsName);
 
             // Saving before LoadAllSettings has read the file would clobber user-saved
             // values with the static-init binding defaults sitting in the dict. Update
@@ -285,13 +397,13 @@ namespace Basis.Scripts.Settings
                     // of them depend on it (the quality level re-clamps shadows and HDR behind it).
                     _batchSavePending = true;
                     _batchFinishPending = true;
-                    OnSettingChanged?.Invoke(uniqueSettingsName, value);
+                    RaiseSettingChanged(uniqueSettingsName, value);
                 }
                 else
                 {
                     SaveAllSettings();
-                    OnSettingChanged?.Invoke(uniqueSettingsName, value);
-                    OnSettingsFinishedChanges?.Invoke();
+                    RaiseSettingChanged(uniqueSettingsName, value);
+                    RaiseFinishedChanges();
                     ForceQualityRefresh();
                     return true;
                 }
@@ -414,6 +526,18 @@ namespace Basis.Scripts.Settings
             // Default blank (will fill from file or remain empty)
             settingsData.RebuildDictionary();
 
+            if (!File.Exists(FilePath) && File.Exists(FilePath + LastGoodSuffix))
+            {
+                try
+                {
+                    File.Copy(FilePath + LastGoodSuffix, FilePath, false);
+                    BasisDebug.LogError("Settings file was missing. Restored it from the last good copy.");
+                }
+                catch (Exception e)
+                {
+                    BasisDebug.LogError($"Settings file was missing and the last good copy could not be restored: {e.Message}");
+                }
+            }
             _freshSettingsFile = !File.Exists(FilePath);
             if (_freshSettingsFile)
             {
@@ -421,47 +545,56 @@ namespace Basis.Scripts.Settings
                 BasisDebug.LogError("Settings file not found, creating new settings file.");
                 _settingsLoaded = true;
                 SaveAllSettings();
-                OnSettingsFinishedChanges?.Invoke();
+                RaiseFinishedChanges();
                 ForceQualityRefresh();
                 return;
             }
 
-            string json = null;
-            SettingsData loaded = null;
-
-            try
+            FlushPendingSaves();
+            if (!TryReadFile(FilePath, out string json, out Exception readError))
             {
-                json = File.ReadAllText(FilePath);
-                loaded = JsonUtility.FromJson<SettingsData>(json);
-            }
-            catch (Exception e)
-            {
-                BasisDebug.LogError($"Failed to read/parse settings file. Creating a fresh one. Exception: {e}");
-                // If parsing failed, we fall through to writing a fresh file.
+                if (_settingsLoaded)
+                {
+                    BasisDebug.LogError($"Settings file is in use by something else, keeping the settings already loaded and leaving the file alone. {readError.Message}");
+                    return;
+                }
+                _diskWritesBlocked = true;
+                BasisDebug.LogError($"Settings file is in use by something else. Running on defaults this session without saving, so the file is not overwritten. {readError}");
+                _settingsLoaded = true;
+                RaiseFinishedChanges();
+                ForceQualityRefresh();
+                return;
             }
 
+            SettingsData loaded = Parse(json, out string parseError);
             if (loaded == null)
             {
-                // Corrupt or unreadable file. OPTIONAL: backup the bad file for debugging.
-                try
+                string kept = KeepCorruptCopy();
+                BasisDebug.LogError($"Settings file could not be parsed ({parseError}). The broken file was kept as {kept ?? "nothing (copy failed)"}.");
+                if (TryReadFile(FilePath + LastGoodSuffix, out string goodJson, out _) && (loaded = Parse(goodJson, out _)) != null)
                 {
-                    string backupPath = FilePath + ".corrupt_backup";
-                    File.Copy(FilePath, backupPath, true);
+                    BasisDebug.LogError($"Restored settings from the last good copy ({loaded.settingsList.Count} entries).");
                 }
-                catch (Exception e)
+                else if (kept == null)
                 {
-                    BasisDebug.LogError($"Failed to backup corrupt settings file: {e}");
+                    _diskWritesBlocked = true;
+                    BasisDebug.LogError("No usable last good copy and the broken file could not be kept. Running on defaults without saving.");
+                    _settingsLoaded = true;
+                    RaiseFinishedChanges();
+                    ForceQualityRefresh();
+                    return;
                 }
-
-                BasisDebug.LogError("Settings file corrupt/unreadable. Rebuilding empty settings.");
-                settingsData = new SettingsData { };// version = currentVersion
-                settingsData.RebuildDictionary();
-                _settingsLoaded = true;
-                SaveAllSettings();
-                OnSettingsFinishedChanges?.Invoke();
-                ForceQualityRefresh();
-                return;
+                else
+                {
+                    BasisDebug.LogError("No usable last good copy. Starting with empty settings.");
+                    loaded = new SettingsData();
+                }
             }
+            else
+            {
+                KeepLastGood(json);
+            }
+            _diskWritesBlocked = false;
 
             // Rebuild dictionary WITH normalization
             loaded.RebuildDictionary();
@@ -472,10 +605,10 @@ namespace Basis.Scripts.Settings
             KeyValuePair<string, string>[] array = settings.ToArray();
             foreach (KeyValuePair<string, string> kv in array)
             {
-                OnSettingChanged?.Invoke(kv.Key, kv.Value);
+                RaiseSettingChanged(kv.Key, kv.Value);
             }
 
-            OnSettingsFinishedChanges?.Invoke();
+            RaiseFinishedChanges();
             // Persist rewritten version + normalized list/dict
             SaveAllSettings();
             ForceQualityRefresh();
@@ -525,8 +658,98 @@ namespace Basis.Scripts.Settings
 
         // Latest-wins snapshot handed to a single-flight background writer: a burst of saves costs
         // one serialize each but at most one disk write is ever queued behind the one in progress.
+        private const string LastGoodSuffix = ".lastgood";
+        private const int ReadAttempts = 10;
+        private const int ReadRetryMilliseconds = 30;
+        private static volatile bool _diskWritesBlocked;
+
+        private static bool TryReadFile(string path, out string text, out Exception error)
+        {
+            text = null;
+            error = null;
+            for (int attempt = 0; attempt < ReadAttempts; attempt++)
+            {
+                try
+                {
+                    using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (StreamReader reader = new StreamReader(stream))
+                    {
+                        text = reader.ReadToEnd();
+                    }
+                    return true;
+                }
+                catch (FileNotFoundException e) { error = e; return false; }
+                catch (DirectoryNotFoundException e) { error = e; return false; }
+                catch (IOException e) { error = e; }
+                catch (UnauthorizedAccessException e) { error = e; }
+                System.Threading.Thread.Sleep(ReadRetryMilliseconds);
+            }
+            return false;
+        }
+
+        private static SettingsData Parse(string json, out string error)
+        {
+            error = null;
+            try
+            {
+                SettingsData data = string.IsNullOrWhiteSpace(json) ? null : JsonUtility.FromJson<SettingsData>(json);
+                if (data == null || data.settingsList == null) { error = "empty or not settings json"; return null; }
+                if (data.settingsList.Count == 0 && json.Contains("\"key\"")) { error = "entries present but none parsed"; return null; }
+                data.settings ??= new Dictionary<string, string>();
+                return data;
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+                return null;
+            }
+        }
+
+        private static string KeepCorruptCopy()
+        {
+            try
+            {
+                string path = FilePath + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                File.Copy(FilePath, path, false);
+                return path;
+            }
+            catch (Exception e)
+            {
+                BasisDebug.LogError($"Failed to keep a copy of the broken settings file: {e.Message}");
+                return null;
+            }
+        }
+
+        private static void KeepLastGood(string json)
+        {
+            try
+            {
+                string path = FilePath + LastGoodSuffix;
+                if (TryReadFile(path, out string existing, out _) && existing == json) return;
+                WriteDurable(path + ".tmp", json);
+                if (File.Exists(path)) File.Replace(path + ".tmp", path, null);
+                else File.Move(path + ".tmp", path);
+            }
+            catch (Exception e)
+            {
+                BasisDebug.LogError($"Failed to update the last good settings copy: {e.Message}");
+            }
+        }
+
+        private static void WriteDurable(string path, string text)
+        {
+            using (FileStream stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (StreamWriter writer = new StreamWriter(stream))
+            {
+                writer.Write(text);
+                writer.Flush();
+                stream.Flush(true);
+            }
+        }
+
         private static void QueueSave(string json)
         {
+            if (_diskWritesBlocked) return;
             lock (_saveLock)
             {
                 _pendingSaveJson = json;
@@ -556,8 +779,9 @@ namespace Basis.Scripts.Settings
                 }
                 try
                 {
+                    if (_diskWritesBlocked) continue;
                     string tmp = FilePath + ".tmp";
-                    File.WriteAllText(tmp, json);
+                    WriteDurable(tmp, json);
                     if (File.Exists(FilePath))
                     {
                         File.Replace(tmp, FilePath, null);

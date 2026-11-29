@@ -112,8 +112,8 @@ namespace Basis.MediaPipe
             _faceConverter.EyeLidIsOpenness = !BasisMediaPipeSettings.InvertBlink.RawValue;
             _headConverter.InvertYaw = BasisMediaPipeSettings.InvertHeadYaw.RawValue;
             _headConverter.InvertPitch = BasisMediaPipeSettings.InvertHeadPitch.RawValue;
-            _faceConverter.InvertEyeX = BasisMediaPipeSettings.InvertHeadYaw.RawValue;
-            _faceConverter.InvertEyeY = BasisMediaPipeSettings.InvertHeadPitch.RawValue;
+            _faceConverter.InvertEyeX = !BasisMediaPipeSettings.InvertHeadYaw.RawValue;
+            _faceConverter.InvertEyeY = !BasisMediaPipeSettings.InvertHeadPitch.RawValue;
             _faceConverter.GazeStrength = BasisMediaPipeSettings.GazeStrength.RawValue;
             _faceConverter.TongueGain = BasisMediaPipeSettings.EnableTongue.RawValue
                 ? BasisMediaPipeSettings.TongueStrength.RawValue
@@ -187,6 +187,7 @@ namespace Basis.MediaPipe
 
             if (!BasisMediaPipeSettings.Enable.RawValue)
             {
+                QueueWebcamPrompt();
                 return;
             }
 
@@ -435,6 +436,9 @@ namespace Basis.MediaPipe
 
             Vector3 shoulderCenter = (leftAnchor + rightAnchor) * 0.5f;
             Vector3 headLocal = _headBone != null ? root.InverseTransformPoint(_headBone.position) : shoulderCenter + up * 0.2f;
+            Vector3 eyeFromHead = BasisLocalBoneDriver.EyeControl != null && BasisLocalBoneDriver.HeadControl != null
+                ? BasisLocalBoneDriver.EyeControl.TposeLocalScaled.position - BasisLocalBoneDriver.HeadControl.TposeLocalScaled.position
+                : Vector3.zero;
 
             rig = new MediaPipeArmConverter.AvatarArmRig
             {
@@ -448,7 +452,7 @@ namespace Basis.MediaPipe
                 Up = up,
                 Forward = forward,
                 HeadLocal = headLocal,
-                HeadMetric = Vector3.Distance(headLocal, shoulderCenter),
+                FaceLocal = headLocal + right * eyeFromHead.x + up * eyeFromHead.y + forward * eyeFromHead.z,
                 Valid = true,
             };
             return true;
@@ -472,11 +476,16 @@ namespace Basis.MediaPipe
         {
             if (mode != BasisConstants.Desktop)
             {
+                EndWebcamPromptDesktopStint();
                 if (_backend != null) StopSDK();
             }
             else if (_backend == null && BasisMediaPipeSettings.Enable.RawValue)
             {
                 StartSDK();
+            }
+            else if (!BasisMediaPipeSettings.Enable.RawValue)
+            {
+                QueueWebcamPrompt();
             }
         }
 
@@ -504,6 +513,10 @@ namespace Basis.MediaPipe
 
         public override void Simulate()
         {
+            if (_webcamPromptPending)
+            {
+                TickWebcamPrompt();
+            }
             if (IsDeviceBooted == false)
             {
                 return;
@@ -603,6 +616,7 @@ namespace Basis.MediaPipe
         {
             if (Config.EnableFace)
             {
+                _faceConverter.Frontal = _headConverter.Calibrated ? _headConverter.NeutralRotation : Quaternion.identity;
                 _faceConverter.Apply(in result, BasisLocalPlayer.Instance.BasisAvatar, in timing);
             }
             if (Config.EnableHands)
@@ -630,7 +644,7 @@ namespace Basis.MediaPipe
 
                     Vector3 lean = Config.EnableHeadPosition ? new Vector3(headPositionOffset.x, 0f, headPositionOffset.z) : Vector3.zero;
                     if (TryViewYaw(out Quaternion viewYaw)) lean = viewYaw * lean;
-                    Vector3 headPosition = eye.OutGoingData.position + lean + Vector3.up * headPositionOffset.y + headRotation * eyeToHead;
+                    Vector3 headPosition = eye.OutGoingData.position + lean + Vector3.up * headPositionOffset.y + eye.OutGoingData.rotation * eyeToHead;
                     WriteTracker(BasisBoneTrackedRole.Head, headPosition, headRotation);
                 }
                 else
@@ -910,7 +924,7 @@ namespace Basis.MediaPipe
             }
 
             if (Config.EnablePose && result.HasPose && TryBuildArmRig(out MediaPipeArmConverter.AvatarArmRig rig)
-                && _armConverter.TryGetArm(result.PoseWorldLandmarks, result.PoseVisibility, in rig, left, in timing,
+                && _armConverter.TryGetArm(result.PoseWorldLandmarks, result.PoseVisibility, BuildHandFaceInput(in result, left), in rig, left, in timing,
                     out Vector3 wristLocal, out Vector3 elbowLocal, out Quaternion forearmRotation))
             {
                 Quaternion wristRotation = forearmRotation;
@@ -940,17 +954,36 @@ namespace Basis.MediaPipe
                 return;
             }
 
-            // No body pose: place the wrist from the hand landmarker, anchored to the head (face) when present.
-            float faceSize = result.HasFace ? result.FaceImageSize : 0f;
             if (TryBuildArmRig(out MediaPipeArmConverter.AvatarArmRig handOnlyRig)
-                && _armConverter.TryGetArmFromHand(landmarks[MediaPipeSpace.HandWrist], result.HeadImagePosition,
-                    faceSize, CameraAspect(), in handOnlyRig, left, in timing, out Vector3 handWrist, out Quaternion handWristRotation))
+                && _armConverter.TryGetArmFromFace(BuildHandFaceInput(in result, left), in handOnlyRig, left, in timing,
+                    out Vector3 handWrist, out Quaternion handWristRotation))
             {
                 WriteTracker(handRole, handWrist, handWristRotation);
                 return;
             }
 
             RemoveTracker(handRole);
+        }
+
+        private MediaPipeArmConverter.HandFaceInput BuildHandFaceInput(in BasisMediaPipeResult result, bool left)
+        {
+            bool hand = left ? result.HasLeftHand : result.HasRightHand;
+            if (!hand || !result.HasFace || !MediaPipeSpace.IsUsable(result.FaceTransform)) return default;
+            int poseWrist = left ? MediaPipeSpace.LeftWrist : MediaPipeSpace.RightWrist;
+            bool hasPoseWrist = result.HasPose && result.PoseLandmarks != null && result.PoseLandmarks.Length >= MediaPipeSpace.PoseCount
+                && MediaPipeSpace.IsFinite(result.PoseLandmarks[poseWrist])
+                && (result.PoseVisibility == null || result.PoseVisibility.Length < MediaPipeSpace.PoseCount
+                    || result.PoseVisibility[poseWrist] >= MediaPipeArmConverter.MinPoseWristVisibility);
+            return new MediaPipeArmConverter.HandFaceInput
+            {
+                HandImage = left ? result.LeftHandLandmarks : result.RightHandLandmarks,
+                HandWorld = left ? result.LeftHandWorldLandmarks : result.RightHandWorldLandmarks,
+                FaceImage = result.HeadImagePosition,
+                PoseWristImage = hasPoseWrist ? (Vector2)result.PoseLandmarks[poseWrist] : Vector2.zero,
+                HasPoseWrist = hasPoseWrist,
+                FaceDepth = Mathf.Abs(result.FaceTransform.m23) * 0.01f,
+                Aspect = result.ImageAspect > 0f ? result.ImageAspect : CameraAspect(),
+            };
         }
 
         public string StatusKey

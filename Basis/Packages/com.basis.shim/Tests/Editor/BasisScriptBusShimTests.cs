@@ -202,6 +202,21 @@ namespace Basis.Tests.Sync
                 Assert.IsFalse(Method(box, typeof(BasisScriptMessage), ".ctor"), boxType.Name + " must not forge a message.");
                 Assert.IsFalse(Method(box, typeof(BasisScriptMessage), "set_" + nameof(BasisScriptMessage.Sender)), boxType.Name + " must not rewrite who sent a message.");
                 Assert.IsFalse(Method(box, typeof(BasisScriptBus), "Reset"), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisScriptBus), nameof(BasisScriptBus.SendToScript)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisScriptMessage), nameof(BasisScriptMessage.GetSharedTransform)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisSharedTransform), nameof(BasisSharedTransform.SetPosition)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisScriptBus), nameof(BasisScriptBus.Share)), boxType.Name);
+                Assert.IsFalse(Method(box, typeof(BasisSharedTransform), ".ctor"), boxType.Name + " must not forge a shared transform.");
+                Assert.IsTrue(Method(box, typeof(BasisScriptMessage), "get_" + nameof(BasisScriptMessage.SenderScript)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisScriptTarget), nameof(BasisScriptTarget.GetScript)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisScriptReference), nameof(BasisScriptReference.Resolve)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisScriptReference), "get_" + nameof(BasisScriptReference.ClassName)), boxType.Name);
+                Assert.IsFalse(Method(box, typeof(BasisScriptReference), ".ctor"), boxType.Name + " must not forge a script reference.");
+                Assert.IsTrue(Method(box, typeof(BasisSharedTexture), nameof(BasisSharedTexture.GetTexture)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisSharedTexture), "get_" + nameof(BasisSharedTexture.Width)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisScriptMessage), nameof(BasisScriptMessage.GetSharedTexture)), boxType.Name);
+                Assert.IsTrue(Method(box, typeof(BasisScriptTarget), nameof(BasisScriptTarget.GetMatrix)), boxType.Name);
+                Assert.IsFalse(Method(box, typeof(BasisSharedTexture), ".ctor"), boxType.Name + " must not forge a shared texture.");
             }
         }
 
@@ -522,6 +537,346 @@ namespace Basis.Tests.Sync
             Assert.AreEqual(before + 1, (int)requests.GetValue(null));
             Tick();
             Assert.AreEqual(before, (int)requests.GetValue(null));
+        }
+
+        static BasisScriptMessage Peek(int index)
+        {
+            object pending = ((System.Collections.IList)Bus.GetField("queue", Hidden).GetValue(null))[index];
+            return (BasisScriptMessage)pending.GetType().GetField("Message", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(pending);
+        }
+
+        [Test]
+        public void ASharedTransform_IsAHandle_ReadOnlyUnlessTheOwnerSaysSo()
+        {
+            CilboxSceneBasis worldBox = Box<CilboxSceneBasis>("World script");
+            CilboxPropBasis propBox = Box<CilboxPropBasis>("Prop script");
+            BasisProp content = propBox.gameObject.AddComponent<BasisProp>();
+            CilboxProxy world = Proxy(worldBox), prop = Proxy(propBox);
+            Transform handle = new GameObject("Handle").transform;
+            handle.SetParent(propBox.transform, false);
+            Assert.IsTrue(Listen(world, "share", "OnMessage"));
+            BasisScriptTarget worldTarget = Running(worldBox, () => BasisScriptBus.Self(world));
+            BasisScriptTarget propTarget = Running(propBox, () => BasisScriptBus.Self(prop));
+
+            foreach (MemberInfo member in typeof(BasisSharedTransform).GetMembers(BindingFlags.Public | BindingFlags.Instance))
+            {
+                Type type = member is PropertyInfo property ? property.PropertyType : member is MethodInfo method ? method.ReturnType : null;
+                Assert.IsFalse(type != null && typeof(UnityEngine.Object).IsAssignableFrom(type), member.Name + " must not hand out a Unity object");
+            }
+
+            Assert.Greater(Running(propBox, () => BasisScriptBus.Send(prop, worldTarget, "share", "handle", handle)), 0);
+            BasisScriptMessage message = Peek(0);
+            Assert.AreEqual(BasisScriptBus.TypeTransform, message.ValueType);
+            BasisSharedTransform readOnly = message.GetSharedTransform();
+            Assert.IsNotNull(readOnly);
+            Assert.IsFalse(readOnly.Writable, "a raw Transform crosses read-only");
+            Assert.AreEqual("Handle", readOnly.Name);
+            Assert.AreSame(propTarget, readOnly.Owner);
+            Assert.IsFalse(readOnly.SetPosition(new Vector3(5f, 0f, 0f)));
+            Assert.IsFalse(readOnly.SetActive(false));
+            Assert.AreEqual(Vector3.zero, handle.localPosition);
+            Tick();
+            Assert.Greater(Running(propBox, () => BasisScriptBus.Send(prop, worldTarget, "share", "go", handle.gameObject)), 0);
+            Assert.AreSame(readOnly, Peek(0).GetSharedTransform(), "one read-only handle per Transform");
+            Tick();
+
+            BasisSharedTransform writable = Running(propBox, () => BasisScriptBus.Share(prop, handle, true));
+            Assert.IsNotNull(writable);
+            Assert.IsTrue(writable.Writable);
+            Assert.AreNotSame(readOnly, writable);
+            Assert.IsTrue(writable.SetPosition(new Vector3(1f, 2f, 3f)));
+            Assert.AreEqual(new Vector3(1f, 2f, 3f), handle.position);
+            Assert.AreEqual(new Vector3(1f, 2f, 3f), readOnly.Position);
+            Assert.IsTrue(writable.SetLocalRotation(new Quaternion(0f, 0f, 0f, 2f)), "rotations are normalised");
+            Assert.AreEqual(Quaternion.identity, handle.localRotation);
+            Assert.IsFalse(writable.SetPosition(new Vector3(float.NaN, 0f, 0f)));
+            Assert.IsFalse(writable.SetRotation(new Quaternion(0f, 0f, 0f, 0f)));
+            Assert.IsFalse(writable.SetLocalScale(new Vector3(float.PositiveInfinity, 1f, 1f)));
+            Assert.IsTrue(writable.SetActive(false));
+            Assert.IsTrue(handle.gameObject.activeSelf, "SetActive waits for the next tick so the owner's OnDisable never runs inside the caller");
+            Tick();
+            Assert.IsFalse(handle.gameObject.activeSelf);
+            Assert.IsFalse(readOnly.ActiveSelf);
+
+            Assert.AreEqual(0, Running(propBox, () => BasisScriptBus.Send(prop, worldTarget, "share", "theirs", worldBox.transform)), "a prop cannot share a Transform it does not own");
+            Assert.IsNull(Running(propBox, () => BasisScriptBus.Share(prop, worldBox.transform, true)));
+            Assert.IsNull(Running(worldBox, () => BasisScriptBus.Share(world, handle, true)), "the world cannot share the prop's Transform");
+            Assert.IsNull(BasisScriptBus.Share(prop, handle, true), "only a running script can share");
+            ScriptableObject asset = ScriptableObject.CreateInstance<ScriptableObject>();
+            Assert.AreEqual(0, Running(propBox, () => BasisScriptBus.Send(prop, worldTarget, "share", "asset", asset)), "only scene objects can be shared");
+            UnityEngine.Object.DestroyImmediate(asset);
+            Assert.Greater(Running(propBox, () => BasisScriptBus.Send(prop, worldTarget, "share", "root", content)), 0, "a component shares its Transform, never itself");
+            Assert.AreEqual(propBox.transform.position, Peek(0).GetSharedTransform().Position);
+            Tick();
+
+            Running(propBox, () => { BasisScriptBus.Unshare(prop, handle); return 0; });
+            Assert.IsFalse(writable.IsValid);
+            Assert.IsFalse(readOnly.IsValid);
+            Assert.IsFalse(writable.SetPosition(Vector3.zero), "the owner can take a share back");
+
+            Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "handle", handle)));
+            BasisSharedTransform published = propTarget.GetSharedTransform("handle");
+            Assert.IsNotNull(published);
+            Assert.IsFalse(published.Writable);
+            Assert.AreEqual(BasisScriptBus.TypeTransform, propTarget.TypeOf("handle"));
+            UnityEngine.Object.DestroyImmediate(handle.gameObject);
+            Assert.IsNull(propTarget.GetSharedTransform("handle"), "a destroyed Transform reads back as null");
+            Assert.IsFalse(published.IsValid);
+        }
+
+        [Test]
+        public void MoreValueTypes_CrossAndComeBackTyped()
+        {
+            CilboxPropBasis propBox = Box<CilboxPropBasis>("Prop script");
+            propBox.gameObject.AddComponent<BasisProp>();
+            CilboxProxy prop = Proxy(propBox);
+            Matrix4x4 matrix = Matrix4x4.TRS(new Vector3(1f, 2f, 3f), Quaternion.Euler(0f, 45f, 0f), Vector3.one * 2f);
+            Vector2[] uvs = { new Vector2(0f, 1f), new Vector2(0.5f, 0.25f) };
+            Color32[] palette = { new Color32(255, 0, 0, 255) };
+            Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "pose", matrix)));
+            Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "uvs", uvs)));
+            Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "planes", new[] { new Vector4(0f, 1f, 0f, -2f) })));
+            Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "turns", new[] { Quaternion.identity })));
+            Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "palette", palette)));
+            Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "tint", new Color32(0, 255, 0, 255))));
+            Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "time", 1234567.890123d)));
+            Matrix4x4 broken = Matrix4x4.identity;
+            broken[5] = float.NaN;
+            Assert.IsFalse(Running(propBox, () => BasisScriptBus.Publish(prop, "broken", broken)));
+            Assert.IsFalse(Running(propBox, () => BasisScriptBus.Publish(prop, "far", new[] { new Vector2(float.PositiveInfinity, 0f) })));
+            Assert.IsFalse(Running(propBox, () => BasisScriptBus.Publish(prop, "long", new Vector2[BasisScriptBus.MaxArrayLength + 1])));
+            uvs[0] = Vector2.zero;
+
+            BasisScriptTarget target = BasisScriptBus.Of(propBox.gameObject);
+            Assert.AreEqual(BasisScriptBus.TypeMatrix, target.TypeOf("pose"));
+            Assert.AreEqual(matrix, target.GetMatrix("pose", Matrix4x4.identity));
+            Assert.AreEqual(Matrix4x4.identity, target.GetMatrix("uvs", Matrix4x4.identity), "wrong type gives the fallback");
+            CollectionAssert.AreEqual(new[] { new Vector2(0f, 1f), new Vector2(0.5f, 0.25f) }, target.GetVector2s("uvs"), "publisher edits after Publish must not leak in");
+            Assert.AreEqual(new Vector4(0f, 1f, 0f, -2f), target.GetVector4s("planes")[0]);
+            Assert.AreEqual(Quaternion.identity, target.GetQuaternions("turns")[0]);
+            Assert.AreEqual(BasisScriptBus.TypeColors, target.TypeOf("palette"), "Color32 arrays arrive as Color arrays");
+            Assert.AreEqual(Color.red, target.GetColors("palette")[0]);
+            Assert.AreEqual(Color.green, target.GetColor("tint", Color.clear));
+            Assert.AreEqual(1234567.890123d, target.GetDouble("time", 0d), "GetDouble keeps full precision");
+            target.GetColors("palette")[0] = Color.blue;
+            Assert.AreEqual(Color.red, target.GetColors("palette")[0], "one reader's edits must not reach the next");
+        }
+
+        static Color ReadPixel(Texture texture)
+        {
+            RenderTexture active = RenderTexture.active;
+            RenderTexture rt = texture as RenderTexture;
+            Assert.IsNotNull(rt, "a copy is a RenderTexture");
+            Texture2D read = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            try
+            {
+                RenderTexture.active = rt;
+                read.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                read.Apply();
+                return read.GetPixel(0, 0);
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                UnityEngine.Object.DestroyImmediate(read);
+            }
+        }
+
+        static Texture2D Solid(string name, Color color)
+        {
+            Texture2D texture = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = name };
+            Color[] pixels = new Color[16];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = color;
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return texture;
+        }
+
+        [Test]
+        public void ASharedTexture_GivesEachReceiverItsOwnLiveCopy()
+        {
+            CilboxSceneBasis worldBox = Box<CilboxSceneBasis>("World script");
+            CilboxPropBasis propBox = Box<CilboxPropBasis>("Prop script");
+            CilboxPropBasis otherBox = Box<CilboxPropBasis>("Other prop");
+            BasisProp content = propBox.gameObject.AddComponent<BasisProp>();
+            otherBox.gameObject.AddComponent<BasisProp>();
+            CilboxProxy world = Proxy(worldBox), prop = Proxy(propBox), other = Proxy(otherBox);
+            Texture2D source = Solid("Screen", Color.red);
+            try
+            {
+                Assert.IsTrue(Listen(world, "screen", "OnMessage"));
+                BasisScriptTarget worldTarget = Running(worldBox, () => BasisScriptBus.Self(world));
+                BasisScriptTarget propTarget = Running(propBox, () => BasisScriptBus.Self(prop));
+
+                Assert.Greater(Running(propBox, () => BasisScriptBus.Send(prop, worldTarget, "screen", "tv", source)), 0);
+                BasisScriptMessage message = Peek(0);
+                Assert.AreEqual(BasisScriptBus.TypeTexture, message.ValueType);
+                BasisSharedTexture shared = message.GetSharedTexture();
+                Assert.IsNotNull(shared);
+                Assert.AreEqual("Screen", shared.Name);
+                Assert.AreEqual(4, shared.Width);
+                Assert.AreEqual(4, shared.Height);
+                Assert.IsFalse(shared.IsRenderTexture);
+                Assert.AreSame(propTarget, shared.Owner);
+                Assert.AreSame(shared, Running(propBox, () => BasisScriptBus.Share(prop, source)), "one handle per texture and owner, so == works");
+                Assert.IsNull(shared.GetTexture(world), "only a running script can ask for its copy");
+                Tick();
+
+                Assert.AreSame(source, Running(propBox, () => shared.GetTexture(prop)), "the owner gets its own texture back, no copy");
+                Texture worldCopy = Running(worldBox, () => shared.GetTexture(world));
+                Assert.IsNotNull(worldCopy);
+                Assert.AreNotSame(source, worldCopy, "a receiver never holds the sender's texture");
+                Assert.AreSame(worldCopy, Running(worldBox, () => shared.GetTexture(world)), "one copy per receiving content");
+                Texture otherCopy = Running(otherBox, () => shared.GetTexture(other));
+                Assert.AreNotSame(worldCopy, otherCopy, "each receiver spoils only its own copy");
+                Assert.AreEqual(2, (int)Call("get_CopyCount"));
+                Assert.AreEqual(Color.red, ReadPixel(worldCopy));
+
+                Color[] blue = new Color[16];
+                for (int i = 0; i < blue.Length; i++) blue[i] = Color.blue;
+                source.SetPixels(blue);
+                source.Apply();
+                Tick();
+                Assert.AreEqual(Color.blue, ReadPixel(worldCopy), "copies follow the sender's texture");
+
+                Running(otherBox, () => { shared.Release(other); return 0; });
+                Assert.IsTrue(otherCopy == null, "Release frees the caller's copy");
+                Assert.AreEqual(1, (int)Call("get_CopyCount"));
+
+                Running(propBox, () => { BasisScriptBus.Unshare(prop, source); return 0; });
+                Assert.IsFalse(shared.IsValid);
+                Assert.IsTrue(worldCopy == null, "taking the share back frees every copy");
+                Assert.AreEqual(0, (int)Call("get_CopyCount"));
+                Assert.IsNull(Running(worldBox, () => shared.GetTexture(world)));
+
+                Assert.IsTrue(Running(propBox, () => BasisScriptBus.Publish(prop, "screen", source)));
+                BasisSharedTexture published = propTarget.GetSharedTexture("screen");
+                Assert.IsNotNull(published);
+                Texture publishedCopy = Running(worldBox, () => published.GetTexture(world));
+                Assert.IsNotNull(publishedCopy);
+                UnityEngine.Object.DestroyImmediate(content);
+                Tick();
+                Assert.IsFalse(published.IsValid, "a share dies with its content");
+                Assert.IsTrue(publishedCopy == null);
+                Assert.AreEqual(0, (int)Call("get_CopyCount"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(source);
+            }
+        }
+
+        [Test]
+        public void TextureShares_RefuseWhatTheyCannotCopy_AndCopiesAreCapped()
+        {
+            CilboxSceneBasis worldBox = Box<CilboxSceneBasis>("World script");
+            CilboxPropBasis propBox = Box<CilboxPropBasis>("Prop script");
+            propBox.gameObject.AddComponent<BasisProp>();
+            CilboxProxy world = Proxy(worldBox), prop = Proxy(propBox);
+            Texture2D wide = new Texture2D(BasisScriptBus.MaxTextureSize + 1, 1, TextureFormat.RGBA32, false);
+            Cubemap cube = new Cubemap(4, TextureFormat.RGBA32, false);
+            List<Texture2D> many = new List<Texture2D>();
+            try
+            {
+                Assert.IsNull(Running(propBox, () => BasisScriptBus.Share(prop, wide)), "too big to copy");
+                Assert.IsNull(Running(propBox, () => BasisScriptBus.Share(prop, cube)), "only 2D textures cross");
+                Assert.IsFalse(Running(propBox, () => BasisScriptBus.Publish(prop, "cube", cube)), "a refused texture refuses the whole call");
+                Assert.IsNull(BasisScriptBus.Share(prop, wide), "only a running script can share");
+
+                for (int i = 0; i <= BasisScriptBus.MaxTextureCopies; i++) many.Add(Solid("Tile " + i, Color.white));
+                int copied = 0;
+                foreach (Texture2D tile in many)
+                {
+                    BasisSharedTexture shared = Running(propBox, () => BasisScriptBus.Share(prop, tile));
+                    Assert.IsNotNull(shared);
+                    if (Running(worldBox, () => shared.GetTexture(world)) != null) copied++;
+                }
+                Assert.AreEqual(BasisScriptBus.MaxTextureCopies, copied, "a receiving content holds a capped number of copies");
+            }
+            finally
+            {
+                Call("Reset");
+                UnityEngine.Object.DestroyImmediate(wide);
+                UnityEngine.Object.DestroyImmediate(cube);
+                foreach (Texture2D tile in many) UnityEngine.Object.DestroyImmediate(tile);
+            }
+        }
+
+        [Test]
+        public void AnAvatar_CanShareItsBones_EvenUnderAPlayerRig()
+        {
+            CilboxSceneBasis worldBox = Box<CilboxSceneBasis>("World script");
+            CilboxAvatarBasis avatarBox = Box<CilboxAvatarBasis>("Avatar script");
+            avatarBox.gameObject.AddComponent<BasisAvatar>();
+            GameObject rig = new GameObject("Player rig");
+            hosts.Add(rig);
+            avatarBox.transform.SetParent(rig.transform, false);
+            Transform hand = new GameObject("Hand").transform;
+            hand.SetParent(avatarBox.transform, false);
+            CilboxProxy world = Proxy(worldBox), avatar = Proxy(avatarBox);
+            Assert.IsTrue(Listen(world, "bone", "OnMessage"));
+            BasisScriptTarget worldTarget = Running(worldBox, () => BasisScriptBus.Self(world));
+
+            BasisSharedTransform shared = Running(avatarBox, () => BasisScriptBus.Share(avatar, hand, true));
+            Assert.IsNotNull(shared, "an avatar's own bone is the avatar's to share");
+            Assert.AreEqual(BasisScriptBus.KindAvatar, shared.Owner.Kind);
+            Assert.Greater(Running(avatarBox, () => BasisScriptBus.Send(avatar, worldTarget, "bone", "hand", shared)), 0);
+            Assert.AreSame(shared, Peek(0).GetSharedTransform());
+            Tick();
+            Assert.IsTrue(shared.SetLocalPosition(new Vector3(0f, 1f, 0f)));
+            Assert.AreEqual(new Vector3(0f, 1f, 0f), hand.localPosition);
+            Assert.IsNull(Running(avatarBox, () => BasisScriptBus.Share(avatar, rig.transform, false)), "the rig above the avatar is not the avatar's");
+        }
+
+        [Test]
+        public void AScriptReference_ResolvesOnlyInItsOwnBox_AndTargetsJustThatScript()
+        {
+            CilboxSceneBasis worldBox = Box<CilboxSceneBasis>("World script");
+            CilboxPropBasis propBox = Box<CilboxPropBasis>("Prop script");
+            propBox.gameObject.AddComponent<BasisProp>();
+            CilboxProxy world = Proxy(worldBox), first = Proxy(propBox), second = Proxy(propBox);
+            Assert.IsTrue(Listen(world, "share", "OnMessage"));
+            Assert.IsTrue(Listen(first, "ping", "OnMessage"));
+            Assert.IsTrue(Listen(second, "ping", "OnMessage"));
+            BasisScriptTarget worldTarget = Running(worldBox, () => BasisScriptBus.Self(world));
+            BasisScriptTarget propTarget = Running(propBox, () => BasisScriptBus.Self(first));
+
+            Assert.Greater(Running(propBox, () => BasisScriptBus.Send(second, worldTarget, "share", "here", first)), 0);
+            BasisScriptMessage message = Peek(0);
+            Assert.AreEqual(BasisScriptBus.TypeScript, message.ValueType);
+            BasisScriptReference script = message.GetScript();
+            Assert.IsNotNull(script);
+            Assert.IsTrue(script.IsValid);
+            Assert.AreEqual(Probe, script.ClassName);
+            Assert.AreSame(propTarget, script.Target);
+            Assert.IsTrue(script.Listens("ping"));
+            Assert.AreNotSame(script, message.SenderScript, "the sender is the second script, the value is the first");
+            Assert.IsNull(Running(worldBox, () => script.Resolve(world)), "another box only ever sees the handle");
+            Assert.AreSame(first, Running(propBox, () => script.Resolve(second)), "the script's own box gets the real object back");
+            Assert.IsNull(script.Resolve(second), "only a running script can resolve");
+            Tick();
+
+            Assert.Greater(Running(worldBox, () => BasisScriptBus.SendToScript(world, script, "ping", "just you")), 0);
+            Tick();
+            Assert.AreEqual(1, Clicks(first));
+            Assert.AreEqual("just you", Last(first));
+            Assert.AreEqual(0, Clicks(second), "SendToScript skips the content's other listeners");
+            Assert.AreEqual(0, Running(worldBox, () => BasisScriptBus.SendToScript(world, script, "nothing", "x")), "no listener on that channel");
+
+            Assert.AreEqual(0, Running(worldBox, () => BasisScriptBus.Send(world, propTarget, "ping", "steal", first)), "a box cannot share another box's script as its own");
+            Assert.Greater(Running(worldBox, () => BasisScriptBus.Send(world, propTarget, "ping", "forward", script)), 0, "a handle it was given can be passed on");
+            Assert.AreSame(script, Peek(0).GetScript());
+            Tick();
+            Assert.Greater(Running(propBox, () => BasisScriptBus.Send(second, worldTarget, "share", "again", first)), 0);
+            Assert.AreSame(script, Peek(0).GetScript(), "one handle per script, so == works");
+            Assert.AreSame(Peek(0).SenderScript, message.SenderScript);
+            Tick();
+
+            first.DisableProxy();
+            Assert.IsFalse(script.IsValid);
+            Assert.AreEqual(string.Empty, script.ClassName);
+            Assert.IsNull(script.Target);
+            Assert.AreEqual(0, Running(worldBox, () => BasisScriptBus.SendToScript(world, script, "ping", "gone")));
         }
     }
 }

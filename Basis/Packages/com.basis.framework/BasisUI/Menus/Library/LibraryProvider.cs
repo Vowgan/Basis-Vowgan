@@ -38,6 +38,7 @@ namespace Basis.BasisUI
             // load all the keys
             await BasisDataStoreItemKeys.LoadKeys();
             await BasisDataStoreItemFolders.EnsureLoaded();
+            await WhenDevicesInitialized();
 
             // cache all items into the meta data
             // build data to be used
@@ -47,7 +48,7 @@ namespace Basis.BasisUI
             // Preload metadata for all items
             try
             {
-                await CachedMetaData.PreloadMetaForItems(data);
+                await CachedMetaData.PreloadMetaForItems(data, background: true);
             }
             catch (Exception ex)
             {
@@ -61,6 +62,20 @@ namespace Basis.BasisUI
             // changes (push on connect, clear on disconnect).
             BasisServerProvidedItems.OnChanged -= OnServerLibraryChanged;
             BasisServerProvidedItems.OnChanged += OnServerLibraryChanged;
+        }
+
+        private static Task WhenDevicesInitialized()
+        {
+            if (Basis.Scripts.Device_Management.BasisDeviceManagement.OnInitializationComplete) return Task.CompletedTask;
+            TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Done()
+            {
+                Basis.Scripts.Device_Management.BasisDeviceManagement.OnInitializationCompleted -= Done;
+                ready.TrySetResult(true);
+            }
+            Basis.Scripts.Device_Management.BasisDeviceManagement.OnInitializationCompleted += Done;
+            if (Basis.Scripts.Device_Management.BasisDeviceManagement.OnInitializationComplete) Done();
+            return ready.Task;
         }
 
         private static async void OnServerLibraryChanged()
@@ -265,6 +280,7 @@ namespace Basis.BasisUI
             // add our extra menu button items, this is the buttons below the panel content
             addNewContentButton = tabGroup.AddExtraAction(BasisLocalization.Get("library.addNewContent"), async () => await LibraryProviderDialogAdd.PromptUserForNewContent(panel), new Vector2(70, 80));
             newFolderButton = tabGroup.AddExtraAction(BasisLocalization.Get("library.folder.new"), async () => await PromptCreateFolder(), new Vector2(70, 80));
+            if (Basis.Scripts.Platform.BasisDesktopFileDrop.CanPickFiles) tabGroup.AddExtraAction(BasisLocalization.Get("library.openFile"), Basis.Scripts.Platform.BasisDesktopFileDrop.PickFiles, new Vector2(70, 80));
 
             if (!SyncFoldersTab() && _currentPage == Page.Folders) _currentPage = Page.Avatar;
 
@@ -657,9 +673,31 @@ namespace Basis.BasisUI
             return DateTime.MinValue;
         }
 
+        private static PanelTextField _loadingCard;
+
+        private static void ShowLoadingCard(PanelTabPage tab)
+        {
+            RectTransform container = tab.Descriptor.ContentParent;
+            if (_loadingCard != null && _loadingCard.transform.parent == container) return;
+            HideLoadingCard();
+            if (container.childCount > 0) return;
+            _loadingCard = PanelTextField.CreateNew(TextFieldStyles.Entry, container);
+            _loadingCard._inputField.gameObject.SetActive(false);
+            _loadingCard.Descriptor.SetTitle(BasisLocalization.Get("library.loading"));
+            _loadingCard.Descriptor.ForceRebuild();
+            tab.Descriptor.ForceRebuild();
+        }
+
+        private static void HideLoadingCard()
+        {
+            if (_loadingCard != null) UnityEngine.Object.Destroy(_loadingCard.gameObject);
+            _loadingCard = null;
+        }
+
         internal static void ClearTabContent(RectTransform container)
         {
             if (container == null) return;
+            if (_loadingCard != null && _loadingCard.transform.parent == container) _loadingCard = null;
             // Destroy all child gameobjects under the content parent
             for (int i = container.childCount - 1; i >= 0; i--)
             {
@@ -694,6 +732,7 @@ namespace Basis.BasisUI
             PanelTabPage tab = page == Page.Instantiated ? EnsureInstantiatedTab() : GetTabFromPage(page);
             //BasisDebug.Log($"RefreshTabAsync() was invoked -> for page = {page}, tab = {tab} _currentTab = {_currentTab}, ");
             if (tab == null) return;
+            if (page != Page.Instantiated) ShowLoadingCard(tab);
 
             // Ensure keys are loaded
             await BasisDataStoreItemKeys.LoadKeys();
@@ -703,10 +742,12 @@ namespace Basis.BasisUI
             if (!PanelAlive) return;
             if (!SyncFoldersTab() && page == Page.Folders)
             {
+                HideLoadingCard();
                 page = Page.Avatar;
                 tab = GetTabFromPage(page);
                 if (tab == null) return;
                 tabGroup.SetValue((int)page);
+                ShowLoadingCard(tab);
             }
 
             if(clearSearch)
@@ -861,6 +902,7 @@ namespace Basis.BasisUI
                 }
                 catch (Exception e)
                 {
+                    HideLoadingCard();
                     BasisDebug.LogError(e);
                 }
             }
@@ -1653,13 +1695,14 @@ namespace Basis.BasisUI
             // declared here so the dropdown callback can reference them
             PanelButton loadPanelButton = null;
             bool replaceLoad = false;
+            bool saveToServer = false;
+            PanelToggle saveToServerToggle = null;
 
             // only do this menu for props & worlds
             if (item.Mode == BundledContentHolder.Mode.Prop || item.Mode == BundledContentHolder.Mode.World)
             {
                 // Advanced Settings
                 PanelTabGroup advancedActionsPanel = PanelTabGroup.CreateNew(PanelTabGroup.TabGroupStyles.VerticalStackedNoBackground, existingItemDialog.Descriptor.ContentParent);
-                advancedActionsPanel.Descriptor.SetHeight(160);
 
                 // content sync mode dropdown determines whether the new item is flagged as networked or local, which affects filtering and how the item is loaded later
                 PanelDropdown contentSyncModeDropDown = PanelDropdown.CreateNew(PanelDropdown.DropdownStyles.Entry, advancedActionsPanel.TabButtonParent);
@@ -1689,6 +1732,7 @@ namespace Basis.BasisUI
                     {
                         desiredNetworkType = selectedNetType;
                         contentSyncModeDropDown.Descriptor.SetDescription(GetNetworkTypeDescription(selectedNetType));
+                        saveToServerToggle?.SetInteractable(selectedNetType == BundledContentHolder.NetworkType.Networked, BasisLocalization.Get("library.saveToServer.networkedOnly"));
 
                         // update the load button to reflect the selected mode
                         if (!replaceLoad)
@@ -1736,12 +1780,22 @@ namespace Basis.BasisUI
                     !item.EmbeddedSettings.IsEmbedded,
                     item.EmbeddedSettings.IsEmbedded ? BasisLocalization.Get("library.disabled.embedded") : null);
 
+                if (netConnectedForTypes && !isLocalItem && BasisNetworkModeration.LocalPlayerHasNode(BasisPermissions.PermNodes.ResourceSaveToDisk))
+                {
+                    saveToServerToggle = PanelToggle.CreateNew(advancedActionsPanel.TabButtonParent, PanelToggle.Styles.Entry);
+                    saveToServerToggle.SetValueWithoutNotify(false);
+                    saveToServerToggle.Descriptor.SetTitle(BasisLocalization.Get("library.saveToServer"));
+                    saveToServerToggle.Descriptor.SetIcon(AddressableAssets.Sprites.Pin);
+                    saveToServerToggle.Descriptor.SetDescription(BasisLocalization.Get("library.saveToServer.description"));
+                    saveToServerToggle.Descriptor.SetSize(new Vector2(700, 80));
+                    saveToServerToggle.SetInteractable(desiredNetworkType == BundledContentHolder.NetworkType.Networked, BasisLocalization.Get("library.saveToServer.networkedOnly"));
+                    saveToServerToggle.OnValueChanged = (val) => saveToServer = val;
+                }
+
                 // where a prop lands when spawned. Automatic defers to whatever the prop itself asks
                 // for, so this only needs touching to override the creator's choice.
                 if (item.Mode == BundledContentHolder.Mode.Prop)
                 {
-                    advancedActionsPanel.Descriptor.SetHeight(240);
-
                     PanelDropdown placementDropDown = PanelDropdown.CreateNew(PanelDropdown.DropdownStyles.Entry, advancedActionsPanel.TabButtonParent);
                     placementDropDown.Descriptor.SetTitle(BasisLocalization.Get("library.placement"));
                     placementDropDown.Descriptor.SetDescription(GetPlacementDescription(item.PlacementOverride));
@@ -1762,6 +1816,10 @@ namespace Basis.BasisUI
                         await BasisDataStoreItemKeys.UpdatePlacementOverride(item, selectedPlacement);
                     };
                 }
+
+                int advancedRows = advancedActionsPanel.TabButtonParent.childCount;
+                float advancedSpacing = advancedActionsPanel.TabButtonParent.TryGetComponent(out VerticalLayoutGroup advancedLayout) ? advancedLayout.spacing : 16f;
+                advancedActionsPanel.Descriptor.SetHeight(advancedRows * 80 + Mathf.Max(0, advancedRows - 1) * advancedSpacing);
             }
 
             #endregion
@@ -1960,6 +2018,17 @@ namespace Basis.BasisUI
 
             loadPanelButton.Descriptor.SetWidth(340);
             loadPanelButton.Descriptor.SetHeight(60);
+            bool predownloadTooltipShown = false;
+            void ShowPredownloadTooltip(BasisNetworkPreloadManager.PredownloadStatus changed)
+            {
+                if (loadPanelButton == null || (changed != null && changed.Url != item.Url)) return;
+                bool known = BasisNetworkPreloadManager.TryGetPredownloadForUrl(item.Url, out BasisNetworkPreloadManager.PredownloadStatus current);
+                if (known || predownloadTooltipShown) loadPanelButton.Descriptor.SetTooltip(known ? BasisNetworkPreloadManager.DescribePredownload(current) : null);
+                predownloadTooltipShown = known;
+            }
+            ShowPredownloadTooltip(null);
+            BasisNetworkPreloadManager.OnPredownloadChanged += ShowPredownloadTooltip;
+            NotifyWhenClosed(existingItemDialog, () => BasisNetworkPreloadManager.OnPredownloadChanged -= ShowPredownloadTooltip);
             // on load of a item we do these actions
             loadPanelButton.OnClicked += async () =>
             {
@@ -1968,7 +2037,12 @@ namespace Basis.BasisUI
 
                 try
                 {
-                    if (item.Mode == BundledContentHolder.Mode.World && BasisRuntimeSpawnRegistry.CountWorldsAndProps() > 0)
+                    if (item.Mode == BundledContentHolder.Mode.World && desiredNetworkType == BundledContentHolder.NetworkType.Synchronized)
+                    {
+                        bool clearAtSwap = BasisRuntimeSpawnRegistry.CountWorldsAndProps() > 0 && await LibraryProviderDialogUnloadContent.PromptUserToUnloadExistingContent(panel);
+                        BasisNetworkPreloadManager.NextSynchronizedStrategy = clearAtSwap ? BasisPredownloadProtocol.StrategySynchronizedClearAll : BasisPredownloadProtocol.StrategySynchronizedKeepAll;
+                    }
+                    else if (item.Mode == BundledContentHolder.Mode.World && desiredNetworkType != BundledContentHolder.NetworkType.Predownload && BasisRuntimeSpawnRegistry.CountWorldsAndProps() > 0)
                     {
                         bool unloadExisting = await LibraryProviderDialogUnloadContent.PromptUserToUnloadExistingContent(panel);
                         if (unloadExisting)
@@ -1977,7 +2051,7 @@ namespace Basis.BasisUI
                         }
                     }
 
-                    bool success = await LibraryProviderDialogLoading.PromptUserLoadingInProgress(panel, item, desiredNetworkType, !ephemeral);
+                    bool success = await LibraryProviderDialogLoading.PromptUserLoadingInProgress(panel, item, desiredNetworkType, !ephemeral, saveToServer: saveToServer && desiredNetworkType == BundledContentHolder.NetworkType.Networked);
                 }
                 catch (Exception ex)
                 {
@@ -2011,7 +2085,7 @@ namespace Basis.BasisUI
                 ? cachedMeta.CachedSprite
                 : await CachedMetaData.CreateSpriteFromMetaDataAsync(cachedMeta, urlKey);
             if (buttonPanel == null) return;
-            buttonPanel.SetIcon(iconSprite, false);
+            SetCardFace(buttonPanel, iconSprite);
         }
 
         #endregion
@@ -2024,8 +2098,7 @@ namespace Basis.BasisUI
             [BundledContentHolder.NetworkType.Networked] = BasisLocalization.Get("library.networkType.networked"),
             [BundledContentHolder.NetworkType.Predownload] = BasisLocalization.Get("library.networkType.predownload"),
             [BundledContentHolder.NetworkType.LoadOnBoot] = BasisLocalization.Get("library.networkType.loadOnBoot"),
-            // TODO: Re-enable once synchronized loading is fully working (late joiner + prop unload bugs)
-            // [BundledContentHolder.NetworkType.Synchronized] = "Everyone (Wait & Spawn Together)",
+            [BundledContentHolder.NetworkType.Synchronized] = BasisLocalization.Get("library.networkType.synchronized"),
         };
 
         /// <summary>
@@ -2116,6 +2189,7 @@ namespace Basis.BasisUI
             {
                 types.Add(BundledContentHolder.NetworkType.Networked);
                 types.Add(BundledContentHolder.NetworkType.Predownload);
+                types.Add(BundledContentHolder.NetworkType.Synchronized);
             }
             types.Add(BundledContentHolder.NetworkType.LoadOnBoot);
             return types;
@@ -2179,7 +2253,7 @@ namespace Basis.BasisUI
         /// <param name="item">The ItemKey desired to be loaded</param>
         /// <param name="networkType">default local unless specified</param>
         /// <returns></returns>
-        public static async Task LoadSelectedItem(BasisDataStoreItemKeys.ItemKey item, BundledContentHolder.NetworkType networkType = BundledContentHolder.NetworkType.Local, bool persistence = false, bool modifyScale = false)
+        public static async Task LoadSelectedItem(BasisDataStoreItemKeys.ItemKey item, BundledContentHolder.NetworkType networkType = BundledContentHolder.NetworkType.Local, bool persistence = false, bool modifyScale = false, bool saveToServer = false)
         {
             await PersistServerProvidedItemOnLoad(item);
 
@@ -2189,6 +2263,12 @@ namespace Basis.BasisUI
                 && BasisIOManagement.IsLocalBeeUrl(item.Url))
             {
                 BasisDebug.LogWarning($"Local content {item.Url} cannot be networked; loading it locally instead.");
+                networkType = BundledContentHolder.NetworkType.Local;
+            }
+
+            if (networkType != BundledContentHolder.NetworkType.Local && networkType != BundledContentHolder.NetworkType.LoadOnBoot && IsEmbeddedAddressable(item))
+            {
+                BasisDebug.LogWarning($"Built-in item {item.Url} is not a downloadable bundle and cannot be networked; loading it locally instead.");
                 networkType = BundledContentHolder.NetworkType.Local;
             }
 
@@ -2213,7 +2293,7 @@ namespace Basis.BasisUI
                         await ContentLoader.LoadAvatar(item);
                         break;
                     case BundledContentHolder.Mode.Prop:
-                        await ContentLoader.LoadProp(item, networkType, persistence, IsProtected, modifyScale);
+                        await ContentLoader.LoadProp(item, networkType, persistence, IsProtected, modifyScale, saveToServer);
                         if (persistBoot)
                         {
                             await PersistPropBootEntry(item);
@@ -2231,7 +2311,7 @@ namespace Basis.BasisUI
                                 PlacementOverride = item.PlacementOverride,
                             });
                         }
-                        await ContentLoader.LoadWorld(item, networkType, persistence, IsProtected);
+                        await ContentLoader.LoadWorld(item, networkType, persistence, IsProtected, saveToServer);
                         break;
                     default:
                         BasisDebug.LogError($"LoadSelectedItem was given an item with an unknown mode of {item.Mode}, cannot determine how to load!");

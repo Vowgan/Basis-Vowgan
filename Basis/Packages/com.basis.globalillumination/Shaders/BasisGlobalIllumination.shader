@@ -400,7 +400,7 @@ Shader "Hidden/Basis/GlobalIllumination"
 
             #include "./BasisGlobalIlluminationCascades.hlsl"
 
-            float4 Frag(Varyings input) : SV_Target
+            BasisGIRCGatherOutput Frag(Varyings input)
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 return BasisGIRCGather(input.texcoord, input.positionCS.xy);
@@ -470,6 +470,50 @@ Shader "Hidden/Basis/GlobalIllumination"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 return BasisGISampleRawDepth(input.texcoord);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "BasisGICompositeUnknownSurface"
+            Blend DstColor Zero, Zero One
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+            #pragma multi_compile_local_fragment _ _BASISGI_NORMALS_TEXTURE
+            #pragma multi_compile_local_fragment _ _BASISGI_BILATERAL_UPSAMPLE
+            #pragma multi_compile_local_fragment _ _BASISGI_LIGHTMAP_MASK
+
+            #include "./BasisGlobalIlluminationComposite.hlsl"
+
+            float4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                return BasisGICompositeUnknownSurface(input.texcoord);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "BasisGIUpscale"
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+            #pragma multi_compile_local_fragment _ _BASISGI_NORMALS_TEXTURE
+            #pragma multi_compile_local_fragment _ _BASISGI_BILATERAL_UPSAMPLE
+
+            #include "./BasisGlobalIlluminationComposite.hlsl"
+
+            float4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                return BasisGIUpscale(input.texcoord);
             }
             ENDHLSL
         }

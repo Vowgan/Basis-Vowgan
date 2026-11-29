@@ -7,7 +7,7 @@ using static Basis.Network.Core.BasisScreenShareProtocol;
 
 public sealed class BasisScreenShareSender : IDisposable
 {
-    const int UplinkHigh = 400, UplinkLow = 60, WaitMs = 50;
+    const int UplinkHigh = 150, UplinkLow = 30, WaitMs = 50;
     static readonly long AdaptTicks = Stopwatch.Frequency, PruneTicks = Stopwatch.Frequency / 4;
     readonly ConcurrentDictionary<ushort, bool> direct = new ConcurrentDictionary<ushort, bool>();
     readonly List<ushort> targets = new List<ushort>(), dropped = new List<ushort>();
@@ -27,9 +27,30 @@ public sealed class BasisScreenShareSender : IDisposable
 
     public BasisScreenShareSender()
     {
+#if !UNITY_WEBGL || UNITY_EDITOR
         thread = new Thread(Run) { Name = "Basis Screen Share Sender", IsBackground = true, Priority = ThreadPriority.AboveNormal };
         thread.Start();
+#else
+        thread = null;
+#endif
     }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    public void Tick()
+    {
+        ulong handle = (ulong)Interlocked.Read(ref capture);
+        if (!running || handle == 0) return;
+        try
+        {
+            if (BasisScreenShareNative.bm_capture_wait(handle, 0) > 0) Pump(handle);
+            Maintain();
+        }
+        catch (Exception e)
+        {
+            BasisDebug.LogError($"[ScreenShare] sender: {e}");
+        }
+    }
+#endif
 
     public void SetCapture(ulong handle, int target)
     {
@@ -180,7 +201,7 @@ public sealed class BasisScreenShareSender : IDisposable
         }
         if (now < nextAdapt || (!relay && direct.IsEmpty)) return;
         nextAdapt = now + AdaptTicks;
-        int pending = relay ? BasisScreenShareClient.PendingUplink() : 0;
+        int pending = relay ? Math.Max(BasisScreenShareClient.PendingUplink(), BasisScreenShareClient.ServerCongestion) : 0;
         foreach (ushort viewer in direct.Keys) pending = Math.Max(pending, Math.Min(BasisScreenShareClient.DirectBacklog(viewer), 100000));
         int current = CurrentKbps, target = Volatile.Read(ref targetKbps), next = current;
         if (pending > UplinkHigh) next = Math.Max(BasisScreenShareSettings.MinBitrateKbps, (int)(current * 0.75f));
@@ -192,6 +213,6 @@ public sealed class BasisScreenShareSender : IDisposable
     {
         running = false;
         Interlocked.Exchange(ref capture, 0);
-        if (thread.IsAlive && !thread.Join(500)) BasisDebug.LogWarning("[ScreenShare] sender thread did not stop in time");
+        if (thread != null && thread.IsAlive && !thread.Join(500)) BasisDebug.LogWarning("[ScreenShare] sender thread did not stop in time");
     }
 }

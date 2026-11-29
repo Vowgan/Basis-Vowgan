@@ -313,6 +313,41 @@ void OnDestroy() { BasisPoseOverrideShim.ReleaseAll(this); }",
             new CilboxApiEntry
             {
                 GroupKey = GroupPlayers,
+                TitleKey = "sdk.cilbox.api.remotePose.title",
+                SummaryKey = "sdk.cilbox.api.remotePose.summary",
+                Requires = new[] { new CilboxApiRequirement("Basis.Shims.BasisRemotePoseShim", "SolveLimb") },
+                Example =
+@"using Basis.Shims;
+
+// Your own IK on other players, on this client only. It runs every frame
+// right after their networked pose lands. An avatar poses the player wearing
+// it and a prop poses the player who spawned it, both without tracking.
+// Worlds pose whoever they track.
+BasisRemotePoseShim pose;
+public Transform rail;
+
+void Start()
+{
+    pose = GetComponent<BasisRemotePoseShim>();
+    pose.TrackAll(true);
+}
+
+void OnRemotePose(int playerId)
+{
+    if (!pose.TryGetBone(playerId, HumanBodyBones.RightHand, out Vector3 hand, out Quaternion handRotation)) return;
+    if (!pose.TryGetBone(playerId, HumanBodyBones.RightLowerArm, out Vector3 elbow, out _)) return;
+    Vector3 onRail = rail.position + Vector3.Project(hand - rail.position, rail.forward);
+    float weight = Mathf.InverseLerp(0.3f, 0.1f, Vector3.Distance(hand, onRail));
+    pose.SolveLimb(playerId, HumanBodyBones.RightHand, onRail, handRotation, elbow + Vector3.down * 0.2f, weight);
+
+    // Single bones too. World rotation, or local with SetBoneLocalRotation.
+    if (pose.TryGetBone(playerId, HumanBodyBones.Head, out _, out Quaternion head))
+        pose.SetBoneRotation(playerId, HumanBodyBones.Head, Quaternion.Slerp(head, rail.rotation, 0.2f));
+}",
+            },
+            new CilboxApiEntry
+            {
+                GroupKey = GroupPlayers,
                 TitleKey = "sdk.cilbox.api.playspaceInput.title",
                 SummaryKey = "sdk.cilbox.api.playspaceInput.summary",
                 Requires = new[] { new CilboxApiRequirement("Basis.Shims.BasisPlayspaceInputShim", "SetLocomotion") },
@@ -976,6 +1011,32 @@ void Update()
     float squeeze = BasisControllerInputShim.GetTrigger(BasisControllerHand.Left);
     Vector2 stick = BasisControllerInputShim.GetStick(BasisControllerHand.Left);
     bool gripping = BasisControllerInputShim.GetButton(BasisControllerHand.Left, BasisControllerButton.Grip);
+
+    // The runtime's name for the button on the controller in use (""A Button"", ""Trigger"", ""Menu"").
+    string fireLabel = BasisControllerInputShim.GetButtonName(BasisControllerHand.Right, BasisControllerButton.Trigger);
+}",
+            },
+            new CilboxApiEntry
+            {
+                GroupKey = GroupInteraction,
+                TitleKey = "sdk.cilbox.api.localInput.title",
+                SummaryKey = "sdk.cilbox.api.localInput.summary",
+                Requires = new[] { new CilboxApiRequirement("Basis.Shims.BasisLocalInputShim", "GetButtonDown") },
+                Example =
+@"using Basis.Shims;
+
+// Props and avatars. Pass this: only the player who spawned the prop or wears the avatar
+// is read, every other copy reads nothing. Same reads as the world controller and desktop
+// shims, released while the menu is open or a pointer is over UI.
+void Update()
+{
+    bool fire = BasisLocalInputShim.IsAvailable(this, BasisControllerHand.Right)
+        ? BasisLocalInputShim.GetButtonDown(this, BasisControllerHand.Right, BasisControllerButton.Trigger)
+        : BasisLocalInputShim.GetMouseButtonDown(this, 0);
+    if (fire) Fire();
+
+    Vector2 stick = BasisLocalInputShim.GetStick(this, BasisControllerHand.Left);
+    Vector2 look = BasisLocalInputShim.GetMouseDelta(this);
 }",
             },
             new CilboxApiEntry
@@ -988,8 +1049,10 @@ void Update()
 @"using Basis.Shims;
 using UnityEngine.InputSystem;
 
-// Worlds only. Ask once for the inputs you need. Basis polls each one once a frame for
-// every script and only calls this script when one of them changed, so no Update is needed.
+// Ask once for the inputs you need. Basis polls each one once a frame for every script
+// and only calls this script when one of them changed, so no Update is needed. In props
+// and avatars only the player who spawned the prop or wears the avatar is read; everyone
+// else gets a request that reads nothing.
 BasisInputRequest input;
 float[] values = new float[BasisInputShim.MaxSlots];
 int jump, fire, stickX, stickY;
@@ -1298,6 +1361,28 @@ void Start()
 
 void OnJiggleGrabStart(int rigIndex) { }
 void OnJiggleGrabEnd(int rigIndex) { }",
+            },
+            new CilboxApiEntry
+            {
+                GroupKey = GroupInteraction,
+                TitleKey = "sdk.cilbox.api.contacts.title",
+                SummaryKey = "sdk.cilbox.api.contacts.summary",
+                Requires = new[] { new CilboxApiRequirement("Basis.Shims.BasisContactEventShim", "FindReceiver") },
+                Example =
+@"using Basis.Shims;
+
+// Put Basis Contact Receivers on this object or its children. Adding the
+// component is the opt-in; the callbacks are found by name on your script.
+int boop;
+
+void Start()
+{
+    var contacts = GetComponent<BasisContactEventShim>();
+    boop = contacts.FindReceiver(""Nose"");
+}
+
+void OnContactEnter(int receiverIndex, int playerId) { }
+void OnContactExit(int receiverIndex, int playerId) { }",
             },
             new CilboxApiEntry
             {

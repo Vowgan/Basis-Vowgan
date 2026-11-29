@@ -65,7 +65,7 @@ public static partial class BasisNetworkModeration
         BasisNetworkConnection.LocalPlayerPeer.Send(
             writer,
             BasisNetworkCommons.AdminChannel,
-            Basis.Network.Core.DeliveryMethod.ReliableSequenced
+            Basis.Network.Core.DeliveryMethod.ReliableOrdered
         );
     }
 
@@ -290,6 +290,51 @@ public static partial class BasisNetworkModeration
         SendAdminRequest(AdminRequestMode.RemoveAllowlist, w => w.Put(uuid));
     }
 
+    public static void RequestAllowlist()
+    {
+        SendAdminRequest(AdminRequestMode.GetAllowlist);
+    }
+
+    public static void AddAllowlistEveryone()
+    {
+        SendAdminRequest(AdminRequestMode.AddAllowlistEveryone);
+    }
+
+    public static bool LocalPlayerCanEditAllowlist() => LocalPlayerHasNode(BasisPermissions.PermNodes.ModerationAllowlist);
+
+    public struct AllowlistEntry
+    {
+        public string Uuid;
+        public string DisplayName;
+    }
+
+    public static List<AllowlistEntry> ServerAllowlist { get; private set; } = new List<AllowlistEntry>();
+    public static bool ServerAllowlistKnown { get; private set; }
+    public static event Action OnAllowlistChanged;
+    private static List<AllowlistEntry> _pendingAllowlist;
+
+    private static void HandleAllowlistResult(NetDataReader reader)
+    {
+        int total = reader.GetInt();
+        int offset = reader.GetInt();
+        int count = reader.GetUShort();
+        if (offset == 0 || _pendingAllowlist == null) _pendingAllowlist = new List<AllowlistEntry>(Math.Max(0, Math.Min(total, 4096)));
+        if (offset != _pendingAllowlist.Count)
+        {
+            _pendingAllowlist = null;
+            return;
+        }
+        for (int i = 0; i < count; i++)
+        {
+            _pendingAllowlist.Add(new AllowlistEntry { Uuid = reader.GetString(), DisplayName = reader.GetString() });
+        }
+        if (_pendingAllowlist.Count < total) return;
+        ServerAllowlist = _pendingAllowlist;
+        _pendingAllowlist = null;
+        ServerAllowlistKnown = true;
+        OnAllowlistChanged?.Invoke();
+    }
+
     /// <summary>
     /// Ask the server to persist a new default-library entry to disk and broadcast
     /// it to every connected client. Mode follows BundledContentHolder.Mode:
@@ -512,6 +557,10 @@ public static partial class BasisNetworkModeration
 
             case AdminRequestMode.MuteStateResult:
                 HandleMuteStateResult(reader);
+                break;
+
+            case AdminRequestMode.AllowlistResult:
+                HandleAllowlistResult(reader);
                 break;
 
             case AdminRequestMode.RenamePlayer:
@@ -1326,6 +1375,20 @@ public static partial class BasisNetworkModeration
 
     public static event Action<bool> OnGlobalVideoClipsLockedChanged;
 
+    /// <summary>
+    /// The server keeps a leaving player's shared images and clips and hands them to a remaining
+    /// player instead of everyone removing them.
+    /// </summary>
+    public static bool GlobalKeepSharedMediaOnLeave { get; private set; }
+
+    public static event Action<bool> OnGlobalKeepSharedMediaOnLeaveChanged;
+
+    /// <summary>
+    /// The server tells everyone who takes over a leaving player's images and clips, or that nobody
+    /// does. Older servers stay silent, so clients only wait for that notice when this is set.
+    /// </summary>
+    public static bool ServerAnnouncesMediaHandover { get; private set; }
+
     public const int MinImageMaxResolutionK = 1;
     public const int MaxImageMaxResolutionK = 16;
     public const int DefaultImageMaxResolutionK = 4;
@@ -1731,7 +1794,17 @@ public static partial class BasisNetworkModeration
                 OnGlobalVideoClipMaxPerPlayerChanged?.Invoke(GlobalVideoClipMaxPerPlayer);
             }
         }
-        BasisDebug.Log($"Global lock state updated - Avatars: {GlobalAvatarsLocked}, Props: {GlobalPropsLocked}, Worlds: {GlobalWorldsLocked}, Servers: {GlobalServersLocked}, ThirdPerson: {GlobalThirdPersonDisabled}, AdditionalAvatarData: {GlobalAdditionalAvatarDataLock}, CameraMask: {GlobalCameraDisallowMask}, Restriction: {GlobalUserRestrictionMode}, PlayspaceMover: {GlobalPlayspaceMoverLocked}, DirectConnect: {GlobalDirectConnectLocked}, Cilbox: {GlobalCilboxLocked}, Images: {GlobalImagesLocked}, EndEffectorIKDisabled: {GlobalEndEffectorIKDisabled}, TextChat: {GlobalTextChatLocked}, VoiceChat: {GlobalVoiceChatLocked}, MediaPlayer: {GlobalMediaPlayerLocked}, CameraCapture: {GlobalCameraCaptureLocked}, PropGrabbing: {GlobalPropGrabbingLocked}, SafeDisplayNames: {GlobalSafeDisplayNamesForced}, Gifs: {GlobalGifsLocked}, ContentRemoval: {GlobalContentRemovalLocked}, ExternalLinks: {GlobalExternalLinksLocked}, AvatarHosting: {GlobalAvatarHostingLocked}, VideoClips: {GlobalVideoClipsLocked}, ImageMaxResolution: {GlobalImageMaxResolutionK}K, VideoClipMax: {GlobalVideoClipMaxMegabytes} MB x{GlobalVideoClipMaxPerPlayer}", BasisDebug.LogTag.Networking);
+        if (reader.AvailableBytes >= 1)
+        {
+            ServerAnnouncesMediaHandover = true;
+            bool nextKeepSharedMediaOnLeave = reader.GetBool();
+            if (nextKeepSharedMediaOnLeave != GlobalKeepSharedMediaOnLeave)
+            {
+                GlobalKeepSharedMediaOnLeave = nextKeepSharedMediaOnLeave;
+                OnGlobalKeepSharedMediaOnLeaveChanged?.Invoke(GlobalKeepSharedMediaOnLeave);
+            }
+        }
+        BasisDebug.Log($"Global lock state updated - Avatars: {GlobalAvatarsLocked}, Props: {GlobalPropsLocked}, Worlds: {GlobalWorldsLocked}, Servers: {GlobalServersLocked}, ThirdPerson: {GlobalThirdPersonDisabled}, AdditionalAvatarData: {GlobalAdditionalAvatarDataLock}, CameraMask: {GlobalCameraDisallowMask}, Restriction: {GlobalUserRestrictionMode}, PlayspaceMover: {GlobalPlayspaceMoverLocked}, DirectConnect: {GlobalDirectConnectLocked}, Cilbox: {GlobalCilboxLocked}, Images: {GlobalImagesLocked}, EndEffectorIKDisabled: {GlobalEndEffectorIKDisabled}, TextChat: {GlobalTextChatLocked}, VoiceChat: {GlobalVoiceChatLocked}, MediaPlayer: {GlobalMediaPlayerLocked}, CameraCapture: {GlobalCameraCaptureLocked}, PropGrabbing: {GlobalPropGrabbingLocked}, SafeDisplayNames: {GlobalSafeDisplayNamesForced}, Gifs: {GlobalGifsLocked}, ContentRemoval: {GlobalContentRemovalLocked}, ExternalLinks: {GlobalExternalLinksLocked}, AvatarHosting: {GlobalAvatarHostingLocked}, VideoClips: {GlobalVideoClipsLocked}, ImageMaxResolution: {GlobalImageMaxResolutionK}K, VideoClipMax: {GlobalVideoClipMaxMegabytes} MB x{GlobalVideoClipMaxPerPlayer}, KeepSharedMediaOnLeave: {GlobalKeepSharedMediaOnLeave}", BasisDebug.LogTag.Networking);
         OnGlobalLockStateChanged?.Invoke(GlobalAvatarsLocked, GlobalPropsLocked, GlobalWorldsLocked, GlobalServersLocked);
     }
 
@@ -1768,6 +1841,8 @@ public static partial class BasisNetworkModeration
         if (GlobalExternalLinksLocked) { GlobalExternalLinksLocked = false; OnGlobalExternalLinksLockedChanged?.Invoke(false); }
         if (GlobalAvatarHostingLocked) { GlobalAvatarHostingLocked = false; OnGlobalAvatarHostingLockedChanged?.Invoke(false); }
         if (GlobalVideoClipsLocked) { GlobalVideoClipsLocked = false; OnGlobalVideoClipsLockedChanged?.Invoke(false); }
+        if (GlobalKeepSharedMediaOnLeave) { GlobalKeepSharedMediaOnLeave = false; OnGlobalKeepSharedMediaOnLeaveChanged?.Invoke(false); }
+        ServerAnnouncesMediaHandover = false;
         if (GlobalImageMaxResolutionK != DefaultImageMaxResolutionK) { GlobalImageMaxResolutionK = DefaultImageMaxResolutionK; OnGlobalImageMaxResolutionChanged?.Invoke(DefaultImageMaxResolutionK); }
         if (GlobalVideoClipMaxMegabytes != DefaultVideoClipMaxMegabytes) { GlobalVideoClipMaxMegabytes = DefaultVideoClipMaxMegabytes; OnGlobalVideoClipMaxMegabytesChanged?.Invoke(DefaultVideoClipMaxMegabytes); }
         if (GlobalVideoClipMaxPerPlayer != DefaultVideoClipMaxPerPlayer) { GlobalVideoClipMaxPerPlayer = DefaultVideoClipMaxPerPlayer; OnGlobalVideoClipMaxPerPlayerChanged?.Invoke(DefaultVideoClipMaxPerPlayer); }
@@ -1789,6 +1864,14 @@ public static partial class BasisNetworkModeration
         {
             GlobalUserRestrictionMode = BasisUserRestrictionMode.Normal;
             OnGlobalRestrictionModeChanged?.Invoke(GlobalUserRestrictionMode);
+        }
+
+        _pendingAllowlist = null;
+        if (ServerAllowlistKnown || ServerAllowlist.Count != 0)
+        {
+            ServerAllowlist = new List<AllowlistEntry>();
+            ServerAllowlistKnown = false;
+            OnAllowlistChanged?.Invoke();
         }
 
         // Moderation mutes are per-server state exactly like the locks above.
@@ -1976,6 +2059,11 @@ public static partial class BasisNetworkModeration
     public static void GlobalToggleVideoClips()
     {
         SendAdminRequest(AdminRequestMode.GlobalToggleVideoClips);
+    }
+
+    public static void GlobalToggleKeepSharedMediaOnLeave()
+    {
+        SendAdminRequest(AdminRequestMode.GlobalToggleKeepSharedMediaOnLeave);
     }
 
     /// <summary>

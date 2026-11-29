@@ -475,7 +475,7 @@ namespace UnityEngine.Rendering.Universal.Internal
         {
             UniversalRenderer universalRenderer = cameraData.renderer as UniversalRenderer;
             bool isStencilDeferred = universalRenderer != null && universalRenderer.renderingModeActual == RenderingMode.Deferred;
-            m_NeedExtraForwardShadowParamsCopy = isStencilDeferred && universalRenderer.shadowTransparentReceive;
+            m_NeedExtraForwardShadowParamsCopy = isStencilDeferred;
 
             // Lazy init: ensure buffers exist (may have been destroyed by domain reload or graphics device reset)
             EnsureBuffersCreated();
@@ -868,7 +868,7 @@ namespace UnityEngine.Rendering.Universal.Internal
             if (!computeShadowParams)
                 return;
 
-            shadowData.isKeywordAdditionalLightShadowsEnabled = true;
+            shadowData.isKeywordAdditionalLightShadowsEnabled = m_SetKeywordForEmptyShadowmap;
 
             // _AdditionalShadowFadeParams
             ShadowUtils.GetScaleAndBiasForLinearDistanceFade(m_MaxShadowDistanceSq, m_CascadeBorder, out float shadowFadeScale, out float shadowFadeBias);

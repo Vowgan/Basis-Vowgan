@@ -171,7 +171,7 @@ public sealed partial class BasisGlobalIlluminationPass
             if (!settings.SpecularActive()) { return; }
 
             Camera camera = cameraData.camera;
-            int frame = Time.renderedFrameCount;
+            int frame = Time.renderedFrameCount + FrameOffset;
             int framecount = Time.frameCount;
             bool screenSpace = ScreenSpaceReflections(settings, rayTracingAvailable);
             if (screenSpace && owner == null) { return; }
@@ -286,6 +286,8 @@ public sealed partial class BasisGlobalIlluminationPass
                     passData.motion = TextureHandle.nullHandle;
                     passData.tracedDepth = tracedDepth;
                     passData.tracedDepthValid = tracedDepth.IsValid();
+                    passData.tracedNormal = TextureHandle.nullHandle;
+                    passData.tracedNormalValid = false;
                     passData.specularHitDistance = hitDistance;
                     passData.specularHitDistanceValid = hitDistance.IsValid();
                     builder.SetRenderAttachment(historyWrite, 0, AccessFlags.WriteAll);
@@ -330,6 +332,8 @@ public sealed partial class BasisGlobalIlluminationPass
                 // statistics, so a stale handle here is a stale depth for every weight it computes.
                 passData.stats = historyWriteStats;
                 passData.statsValid = statsValid;
+                passData.tracedNormal = TextureHandle.nullHandle;
+                passData.tracedNormalValid = false;
                 // Same reason a third time, for the fields the lightmap mask added to the Composite stage:
                 // this pass shares that stage and must not inherit the diffuse composite's mask handle.
                 passData.lightmapMask = TextureHandle.nullHandle;
@@ -620,6 +624,8 @@ public sealed partial class BasisGlobalIlluminationPass
                 passData.indirect = source;
                 passData.stats = stats;
                 passData.statsValid = statsValid;
+                passData.tracedNormal = TextureHandle.nullHandle;
+                passData.tracedNormalValid = false;
                 passData.blurAxis = axis;
                 builder.SetRenderAttachment(target, 0, AccessFlags.WriteAll);
                 builder.UseTexture(source);
@@ -660,6 +666,7 @@ public sealed partial class BasisGlobalIlluminationPass
             passData.tint = Color.white;
             passData.tracedTexelSize = new Vector4(1f / tracedWidth, 1f / tracedHeight, tracedWidth, tracedHeight);
             passData.sourceTexelSize = new Vector4(1f / descriptor.width, 1f / descriptor.height, descriptor.width, descriptor.height);
+            passData.upsampleParams = Vector4.zero;
             passData.debugView = 0;
             passData.emitterCount = emitterCount;
             passData.emitterSpheres = emitterSpheres;
@@ -732,7 +739,7 @@ public sealed partial class BasisGlobalIlluminationPass
             BasisGlobalIlluminationSettings settings = BasisGlobalIlluminationSettings.Current;
             if (!settings.SpecularActive()) { return; }
 
-            int frame = Time.renderedFrameCount;
+            int frame = Time.renderedFrameCount + FrameOffset;
             BasisGlobalIlluminationHistory.Key historyKey = BasisGlobalIlluminationHistory.ComputeKey(cameraData.camera, cameraData.xr);
             BasisGlobalIlluminationHistory history = BasisGlobalIlluminationHistory.Get(historyKey);
             history.EnsurePriorColor(cameraData.cameraTargetDescriptor);

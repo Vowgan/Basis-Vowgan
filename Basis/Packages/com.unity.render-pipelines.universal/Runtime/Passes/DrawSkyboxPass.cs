@@ -34,7 +34,15 @@ namespace UnityEngine.Rendering.Universal
             if (cameraData.xr.enabled)
             {
                 // Setup Legacy XR buffer states
-                if (cameraData.xr.singlePassEnabled)
+                if (cameraData.xr.singlePassEnabled && cameraData.xrUniversal.hasSkyboxProjections)
+                {
+                    // Basis: stereo mirror requests carry an oblique clip in their scene projections,
+                    // which must not be applied to an infinitely distant skybox.
+                    skyRendererListHandle = renderGraph.CreateSkyboxRendererList(cameraData.camera,
+                        cameraData.xrUniversal.skyboxProjection0, cameraData.GetViewMatrix(0),
+                        cameraData.xrUniversal.skyboxProjection1, cameraData.GetViewMatrix(1));
+                }
+                else if (cameraData.xr.singlePassEnabled)
                 {
                     skyRendererListHandle = renderGraph.CreateSkyboxRendererList(cameraData.camera,
                         cameraData.GetProjectionMatrix(0), cameraData.GetViewMatrix(0),
@@ -86,6 +94,7 @@ namespace UnityEngine.Rendering.Universal
 
         private class PassData
         {
+            internal System.IntPtr basisVrs;
             internal XRPass xr;
             internal RendererListHandle skyRendererListHandle;
             internal Material material;
@@ -143,24 +152,13 @@ namespace UnityEngine.Rendering.Universal
                     }
                 }
 
-#if !UNITY_ANDROID
-                // Basis VRS injection: the peripheral skybox shades at the coarse rate too.
-                // Skipped on XR hardware foveation so we never override native foveated rendering.
-                if (frameData.Contains<UniversalShadingRateData>())
-                {
-                    var basisVrs = frameData.Get<UniversalShadingRateData>();
-                    bool xrFoveated = cameraData.xr.enabled && cameraData.xr.supportsFoveatedRendering;
-                    if (basisVrs.isValid && basisVrs.shadingRateImage.IsValid() && !xrFoveated)
-                    {
-                        builder.SetShadingRateImageAttachment(basisVrs.shadingRateImage);
-                        builder.SetShadingRateCombiner(ShadingRateCombinerStage.Fragment, ShadingRateCombiner.Override);
-                    }
-                }
-#endif
+                passData.basisVrs = UniversalShadingRateData.TryBind(builder, frameData);
 
                 builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
                 {
+                    UniversalShadingRateData.BeginNative(context.cmd, data.basisVrs);
                     ExecutePass(context.cmd, data.xr, data.skyRendererListHandle, data.applyExposure);
+                    UniversalShadingRateData.EndNative(context.cmd, data.basisVrs);
                 });
             }
         }

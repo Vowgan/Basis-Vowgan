@@ -57,6 +57,9 @@ namespace Basis.BasisUI
 
         public string ShareTitleKey { get; set; }
 
+        /// <summary>Key of a toggle registered with <see cref="BasisSettingFavourites.RegisterLive"/>, so a control with no settings binding can still be favourited.</summary>
+        public string LiveFavouriteKey { get; set; }
+
         public virtual bool CanShareSetting => false;
 
         public virtual bool TryGetShareValue(out string type, out string value, out string display)
@@ -167,7 +170,7 @@ namespace Basis.BasisUI
                 if (string.IsNullOrEmpty(hint))
                 {
                     if (!HasPanelOptions) return text;
-                    hint = BasisPanelResetGesture.HintText;
+                    hint = BasisPanelResetGesture.Hint(this is PanelButton);
                 }
                 if (string.IsNullOrEmpty(hint)) return text;
                 return string.IsNullOrEmpty(text) ? hint : $"{text} — {hint}";

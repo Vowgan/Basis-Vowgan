@@ -16,6 +16,7 @@
 #define BASISGI_WORLD_BLOCK_SHIFT 2
 #define BASISGI_WORLD_COARSE_SHIFT 4
 #define BASISGI_WORLD_SPECULAR_BINS 8
+#define BASISGI_WORLD_LOOP_GAIN 0.85
 
 SamplerState sampler_LinearClamp;
 
@@ -27,17 +28,18 @@ struct BasisGIWorldLight
     float4 attenuation;
 };
 
-Texture3D<float4> _BasisGIVoxNormal;
+Texture3D<uint> _BasisGIVoxNormal;
 Texture3D<float4> _BasisGIVoxRadiance;
 RWTexture3D<float4> _BasisGIVoxAlbedoRW;
-RWTexture3D<float4> _BasisGIVoxNormalRW;
+RWTexture3D<uint> _BasisGIVoxNormalRW;
 RWTexture3D<uint> _BasisGIVoxFacesRW;
 Texture3D<uint> _BasisGIVoxFaces;
 RWTexture3D<float4> _BasisGIVoxRadianceRW;
-RWTexture3D<float4> _BasisGIVoxEmissionRW;
-Texture3D<float4> _BasisGIVoxEmission;
+RWTexture3D<uint> _BasisGIVoxEmissionRW;
+Texture3D<uint> _BasisGIVoxEmission;
 RWTexture3D<uint> _BasisGIVoxSeenRW;
 RWTexture3D<float> _BasisGIVoxSeenWeightRW;
+RWTexture3D<uint> _BasisGIVoxSeenBaseRW;
 RWTexture3D<uint> _BasisGIVoxSeenAlbedoRW;
 Texture3D<uint> _BasisGIVoxSeenAlbedo;
 Texture3D<float> _BasisGIVoxBlocks;
@@ -51,8 +53,8 @@ RWTexture3D<float4> _BasisGIWorldCascadeOut;
 Texture3D<float4> _BasisGIWorldCascadeZero;
 Texture3D<float4> _BasisGIWorldCascadeDetail;
 RWTexture3D<float4> _BasisGIWorldCascadeDetailRW;
-Texture3D<float4> _BasisGIWorldSpecularPrev;
-RWTexture3D<float3> _BasisGIWorldSpecularOut;
+Texture2DArray<float4> _BasisGIWorldSpecularPrev;
+RWTexture2DArray<float3> _BasisGIWorldSpecularOut;
 
 Texture3D<float4> _BasisGIWorldSHPrev0;
 Texture3D<float4> _BasisGIWorldSHPrev1;
@@ -77,6 +79,14 @@ float4 _BasisGIWorldInterval;
 float4 _BasisGIWorldInject;
 float4 _BasisGIWorldSeen;
 float4 _BasisGIWorldResolve;
+float _BasisGIWorldSpecularBlend;
+/// The same per sample ceiling the screen trace applies. A small, very bright emitter is hit by one of a
+/// probe's directions on one update and missed on the next, and without a ceiling that probe swung by tens
+/// of percent and the patch of wall it lights flashed with it.
+float _BasisGIWorldFirefly;
+/// Intensity drives how much a bounce hands on, up to the loop gain ceiling, so a higher Intensity buys more
+/// multi bounce while the loop still converges.
+float _BasisGIWorldIntensity;
 float4x4 _BasisGIWorldRotation;
 float _BasisGIRCSolidAngle[16];
 
@@ -86,6 +96,8 @@ float3 BasisGIWorldSky(float3 direction)
     float4 encoded = SAMPLE_TEXTURECUBE_LOD(_BasisGISkyCube, sampler_BasisGISkyCube, direction, _BasisGISky.x);
     return max(0.0, DecodeHDREnvironment(encoded, _BasisGISkyDecode)) * _BasisGISky.y;
 }
+
+#define BASISGI_WORLD_NOISE_GATE 2.5
 
 float BasisGIWorldHash(uint3 value)
 {
@@ -196,9 +208,9 @@ void ClearVoxels(uint3 id : SV_DispatchThreadID)
     if (any(id >= voxels)) { return; }
     uint3 texel = uint3(id.xy, id.z + (uint)_BasisGIWorldDispatch.x * voxels);
     _BasisGIVoxAlbedoRW[texel] = float4(0.0, 0.0, 0.0, 0.0);
-    _BasisGIVoxNormalRW[texel] = float4(0.5, 0.5, 0.5, 0.0);
+    _BasisGIVoxNormalRW[texel] = 0u;
     _BasisGIVoxFacesRW[texel] = 0u;
-    _BasisGIVoxEmissionRW[texel] = float4(0.0, 0.0, 0.0, 0.0);
+    _BasisGIVoxEmissionRW[texel] = 0u;
     if (_BasisGIWorldDispatch.y > 0.5)
     {
         int level = (int)_BasisGIWorldDispatch.x;
@@ -210,9 +222,23 @@ void ClearVoxels(uint3 id : SV_DispatchThreadID)
             int3 slot = BasisGIWorldSeenSlot(centre, level);
             _BasisGIVoxSeenRW[slot] = 0u;
             _BasisGIVoxSeenWeightRW[slot] = 0.0;
+            _BasisGIVoxSeenBaseRW[slot] = 0u;
             _BasisGIVoxSeenAlbedoRW[slot] = 0u;
         }
     }
+}
+
+float3 BasisGIVoxelUnpackNormal(uint encoded)
+{
+    if (encoded == 0u) { return float3(0.0, 0.0, 0.0); }
+    return float3((encoded >> 20) & 1023u, (encoded >> 10) & 1023u, encoded & 1023u) * (2.0 / 1023.0) - 1.0;
+}
+
+float3 BasisGIVoxelUnpackEmission(uint encoded)
+{
+    if (encoded == 0u) { return float3(0.0, 0.0, 0.0); }
+    float scale = exp2((float)((encoded >> 23) & 31u) - 15.0);
+    return float3(((encoded >> 15) & 255u) / 255.0, ((encoded >> 7) & 255u) / 255.0, (encoded & 127u) / 127.0) * scale;
 }
 
 float BasisGIWorldShadow(float3 origin, float3 direction, float distance, float voxelSize)
@@ -262,15 +288,18 @@ void Inject(uint3 id : SV_DispatchThreadID)
         return;
     }
 
-    float3 normal = _BasisGIVoxNormal[texel].xyz * 2.0 - 1.0;
+    float3 normal = BasisGIVoxelUnpackNormal(_BasisGIVoxNormal[texel]);
     float normalLength = length(normal);
     bool oriented = normalLength > 0.2;
     normal = oriented ? normal / normalLength : float3(0.0, 1.0, 0.0);
     float3 origin = positionWS + (oriented ? normal * box.w * 0.75 : float3(0.0, 0.0, 0.0));
 
-    float seenShare = saturate(seenWeight / 0.9);
+    float seenShare = saturate(seenWeight * 2.0);
+    uint seenBase = _BasisGIVoxSeenBaseRW[seenSlot];
+    bool current = seenWeight > 0.99999;
+    bool rebase = current && (seenBase == 0u || BasisGIWorldHash(id + (uint)_BasisGIWorldDispatch.w * 7919u) < 0.125);
     float3 direct = float3(0.0, 0.0, 0.0);
-    int lights = seenShare < 1.0 ? (int)_BasisGIWorldInject.y : 0;
+    int lights = !current || rebase ? (int)_BasisGIWorldInject.y : 0;
     UNITY_LOOP
     for (int index = 0; index < lights; index++)
     {
@@ -309,15 +338,24 @@ void Inject(uint3 id : SV_DispatchThreadID)
         int shLevel = BasisGIWorldLevelAt(origin, 1.0);
         if (shLevel >= 0)
         {
-            BasisGIWorldSH sh = BasisGIWorldSampleSH(origin, shLevel);
-            bounce = min(BasisGIWorldIrradianceSH(sh, normal) * _BasisGIWorldInject.x, 4.0);
+            BasisGIWorldSH sh = BasisGIWorldSampleSHSeamless(origin, shLevel, 1.0);
+            bounce = min(BasisGIWorldIrradianceSH(sh, normal), 4.0);
         }
     }
 
     uint knownAlbedo = _BasisGIVoxSeenAlbedo[seenSlot];
     float3 surfaceAlbedo = knownAlbedo != 0u ? UnpackFromR11G11B10f(knownAlbedo) : albedo.rgb;
-    float3 computed = surfaceAlbedo * (direct + bounce) + _BasisGIVoxEmission[texel].rgb;
-    float3 seen = UnpackFromR11G11B10f(_BasisGIVoxSeenRW[seenSlot]) + surfaceAlbedo * bounce;
+    // The bounce a surface hands back is held under BASISGI_WORLD_LOOP_GAIN of what reached it, per channel:
+    // at full feedback a bright surface returned all of it and the loop only settled against the clamps,
+    // overshooting every time motion reset history. The captured colour no longer carries the screen's own
+    // bounce (the capture reads the frame before the bounce copy), so this is the world's only loop.
+    float3 reflected = min(surfaceAlbedo * _BasisGIWorldInject.x * max(_BasisGIWorldIntensity, 1.0), BASISGI_WORLD_LOOP_GAIN) * bounce;
+    float3 analytic = surfaceAlbedo * direct + BasisGIVoxelUnpackEmission(_BasisGIVoxEmission[texel]);
+    float3 computed = analytic + reflected;
+    float3 seen = UnpackFromR11G11B10f(_BasisGIVoxSeenRW[seenSlot]) + reflected;
+    uint analyticPacked = PackToR11G11B10f(max(analytic, 1e-3));
+    if (rebase) { _BasisGIVoxSeenBaseRW[seenSlot] = analyticPacked; }
+    else if (!current && seenBase != 0u) { seen = max(0.0, seen + UnpackFromR11G11B10f(analyticPacked) - UnpackFromR11G11B10f(seenBase)); }
     float3 radiance = lerp(computed, seen, seenShare);
     _BasisGIVoxRadianceRW[texel] = float4(radiance * albedo.a, albedo.a);
 }
@@ -418,7 +456,7 @@ void Cascade(uint3 id : SV_DispatchThreadID)
     int resolution = (int)_BasisGIWorldInterval.w;
     if (any((int2)id.xy >= probes * resolution) || (int)id.z >= probes) { return; }
 
-    int3 probe = int3((int2)id.xy / resolution, (int)id.z);
+    int3 probe = int3((int2)(id.xy / (uint)resolution), (int)id.z);
     int2 directionTexel = (int2)id.xy - probe.xy * resolution;
     float4 box = _BasisGIWorldLevel[level];
     float spacing = box.w * 2.0 * exp2((float)cascade);
@@ -437,7 +475,7 @@ void Cascade(uint3 id : SV_DispatchThreadID)
 
     bool top = cascade >= cascades - 1;
     float end = _BasisGIWorldInterval.y + (top ? 0.0 : min(_BasisGIWorldInterval.y - _BasisGIWorldInterval.x, spacing * 2.0 * 1.7320508));
-    float noise = BasisGIWorldHash(uint3(id.xy, id.z + (uint)_BasisGIWorldDispatch.w * 131u));
+    float noise = frac(BasisGIWorldHash(id) + _BasisGIWorldDispatch.w);
     BasisGIWorldSegment segment = BasisGIWorldMarch(position, direction, _BasisGIWorldInterval.x, end, _BasisGIWorldInterval.z, noise);
 
     float3 beyond = float3(0.0, 0.0, 0.0);
@@ -484,7 +522,10 @@ void Cascade(uint3 id : SV_DispatchThreadID)
         }
     }
 
-    _BasisGIWorldCascadeOut[outTexel] = float4(segment.radiance + beyond * segment.transmittance, cascade == 0 ? segment.transmittance : 1.0);
+    float3 gathered = max(0.0, segment.radiance + beyond * segment.transmittance);
+    float peak = max(gathered.r, max(gathered.g, gathered.b));
+    if (_BasisGIWorldFirefly > 0.0 && peak > _BasisGIWorldFirefly) { gathered *= _BasisGIWorldFirefly / peak; }
+    _BasisGIWorldCascadeOut[outTexel] = float4(gathered, cascade == 0 ? segment.transmittance : 1.0);
 }
 
 [numthreads(8, 8, 1)]
@@ -494,7 +535,7 @@ void Detail(uint3 id : SV_DispatchThreadID)
     int probes = (int)_BasisGIWorldParams.z >> 1;
     int resolution = BASISGI_WORLD_DIRECTIONS0 * 2;
     if (any((int2)id.xy >= probes * resolution) || (int)id.z >= probes) { return; }
-    int2 tile = ((int2)id.xy / resolution) * resolution;
+    int2 tile = (int2)((id.xy / (uint)resolution) * (uint)resolution);
     int2 inside = (int2)id.xy - tile;
     int zSlice = (int)id.z + level * probes;
     float4 centre = _BasisGIWorldCascadeUpper.Load(int4(id.xy, zSlice, 0));
@@ -539,7 +580,7 @@ void BasisGIWorldKeepSpecular(uint3 slot, float blend)
     UNITY_LOOP
     for (int bin = 0; bin < BASISGI_WORLD_SPECULAR_BINS * BASISGI_WORLD_SPECULAR_BINS; bin++)
     {
-        uint3 texel = tile + uint3(bin % BASISGI_WORLD_SPECULAR_BINS, bin / BASISGI_WORLD_SPECULAR_BINS, 0);
+        uint3 texel = tile + uint3((uint)bin % BASISGI_WORLD_SPECULAR_BINS, (uint)bin / BASISGI_WORLD_SPECULAR_BINS, 0);
         _BasisGIWorldSpecularOut[texel] = blend < 1.0 ? _BasisGIWorldSpecularPrev[texel].rgb : float3(0.0, 0.0, 0.0);
     }
 }
@@ -583,11 +624,12 @@ void BasisGIWorldResolveSpecular(uint3 id, int level, float3 position, uint3 slo
     float zeroSlice = (float)(id.z + (uint)(level * probes)) + 0.5;
     float3x3 toLocal = transpose((float3x3)_BasisGIWorldRotation);
     uint3 outTile = uint3(slot.xy * BASISGI_WORLD_SPECULAR_BINS, slot.z);
+    float specularBlend = blend >= 1.0 || blend > _BasisGIWorldResolve.x + 1e-3 ? blend : _BasisGIWorldSpecularBlend;
 
     UNITY_LOOP
     for (int bin = 0; bin < BASISGI_WORLD_SPECULAR_BINS * BASISGI_WORLD_SPECULAR_BINS; bin++)
     {
-        int2 binTexel = int2(bin % BASISGI_WORLD_SPECULAR_BINS, bin / BASISGI_WORLD_SPECULAR_BINS);
+        int2 binTexel = int2((uint)bin % BASISGI_WORLD_SPECULAR_BINS, (uint)bin / BASISGI_WORLD_SPECULAR_BINS);
         float3 direction = UnpackNormalOctQuadEncode(((float2)binTexel + 0.5) / BASISGI_WORLD_SPECULAR_BINS * 2.0 - 1.0);
         float2 octant = PackNormalOctQuadEncode(mul(toLocal, direction)) * 0.5 + 0.5;
 
@@ -608,7 +650,7 @@ void BasisGIWorldResolveSpecular(uint3 id, int level, float3 position, uint3 slo
         float3 glossy = max(0.0, coarse.rgb + detail * (parentScale * saturate(coarse.a)));
         uint3 texel = outTile + uint3(binTexel, 0);
         float3 previous = blend < 1.0 ? _BasisGIWorldSpecularPrev[texel].rgb : float3(0.0, 0.0, 0.0);
-        _BasisGIWorldSpecularOut[texel] = lerp(previous, glossy, blend);
+        _BasisGIWorldSpecularOut[texel] = lerp(previous, glossy, specularBlend);
     }
 }
 
@@ -633,7 +675,7 @@ void Resolve(uint3 id : SV_DispatchThreadID)
         _BasisGIWorldSHOut1[kept] = _BasisGIWorldSHPrev1[kept];
         _BasisGIWorldSHOut2[kept] = _BasisGIWorldSHPrev2[kept];
         _BasisGIWorldSHOut3[kept] = _BasisGIWorldSHPrev3[kept];
-        if (_BasisGIWorldResolve.w > 0.5) { BasisGIWorldKeepSpecular(kept, 0.0); }
+        if (_BasisGIWorldResolve.w > 0.5 && _BasisGIWorldSHPrev3[kept].a > 0.5) { BasisGIWorldKeepSpecular(kept, 0.0); }
         return;
     }
 
@@ -668,21 +710,41 @@ void Resolve(uint3 id : SV_DispatchThreadID)
     float previousLevel = dot(previous0.rgb, float3(0.2126, 0.7152, 0.0722));
     float currentLevel = dot(c0, float3(0.2126, 0.7152, 0.0722));
     float shift = abs(currentLevel - previousLevel) / (max(previousLevel, currentLevel) + 1e-3);
-    blend = max(blend, saturate((shift - 0.3) * 2.0));
+    float lastRaw = owned ? max(0.0, _BasisGIWorldSHPrev2[slot].a) : currentLevel;
+    float lastShift = (lastRaw - previousLevel) / (max(previousLevel, lastRaw) + 1e-3);
+    bool sameWay = (currentLevel >= previousLevel) == (lastShift >= 0.0);
+    float keptBefore = owned ? _BasisGIWorldSHPrev3[slot].a : 0.0;
+    float noise = saturate((keptBefore - (keptBefore > 0.5 ? 1.0 : 0.0)) * 2.5);
+    float gate = noise * BASISGI_WORLD_NOISE_GATE;
+    float clear = max(0.0, shift - gate), lastClear = max(0.0, abs(lastShift) - gate);
+    float rise = owned && sameWay ? min(saturate((clear - 0.15) * 3.0), saturate((lastClear - 0.15) * 3.0)) : 0.0;
+    float confirmed = max(rise, owned ? saturate((clear - 0.6) * 2.5) : 0.0);
+    noise = owned ? lerp(noise, min(shift, 1.0), 0.1) : 0.0;
+    // DDGI's brightness threshold: a single update that jumps brighter is let in at a quarter of the usual
+    // rate, so one direction catching a small bright emitter nudges the probe instead of flashing it.
+    // Darkening and a rise confirmed over two updates go through as before.
+    if (owned && currentLevel > previousLevel && shift > 0.25 && confirmed <= 0.0) { blend *= 0.25; }
+    blend = max(blend, min(saturate((clear - 0.3) * 2.0), confirmed));
+    float change = owned ? max(confirmed, _BasisGIWorldSHPrev1[slot].a * 0.5) : 0.0;
+    blend = max(blend, change);
     float3 previousX = owned ? _BasisGIWorldSHPrev1[slot].rgb : float3(0.0, 0.0, 0.0);
     float3 previousY = owned ? _BasisGIWorldSHPrev2[slot].rgb : float3(0.0, 0.0, 0.0);
     float3 previousZ = owned ? _BasisGIWorldSHPrev3[slot].rgb : float3(0.0, 0.0, 0.0);
 
     _BasisGIWorldSHOut0[slot] = lerp(previous0, float4(c0, validity), blend);
-    _BasisGIWorldSHOut1[slot] = float4(lerp(previousX, cx, blend), 0.0);
-    _BasisGIWorldSHOut2[slot] = float4(lerp(previousY, cy, blend), 0.0);
-    _BasisGIWorldSHOut3[slot] = float4(lerp(previousZ, cz, blend), 0.0);
+    _BasisGIWorldSHOut1[slot] = float4(lerp(previousX, cx, blend), change);
+    _BasisGIWorldSHOut2[slot] = float4(lerp(previousY, cy, blend), currentLevel);
+    float specularKept = 0.0;
     _BasisGIWorldStamp[slot] = stamp;
 
     if (_BasisGIWorldResolve.w > 0.5)
     {
         bool turn = blend > 0.5 || ((worldProbe.x + worldProbe.y + worldProbe.z + (int)_BasisGIWorldResolve.w) & 1) == 0;
-        if (turn && validity > 0.0 && BasisGIWorldSurfaceNear(position, level)) { BasisGIWorldResolveSpecular(id, level, position, slot, blend); }
-        else { BasisGIWorldKeepSpecular(slot, blend); }
+        bool near = validity > 0.0 && BasisGIWorldSurfaceNear(position, level);
+        bool tracked = owned && _BasisGIWorldSHPrev3[slot].a > 0.5;
+        if (near && (turn || !tracked)) { BasisGIWorldResolveSpecular(id, level, position, slot, tracked ? blend : 1.0); }
+        else if (near) { BasisGIWorldKeepSpecular(slot, blend); }
+        specularKept = near ? 1.0 : 0.0;
     }
+    _BasisGIWorldSHOut3[slot] = float4(lerp(previousZ, cz, blend), specularKept + noise * 0.4);
 }

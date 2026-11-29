@@ -35,7 +35,6 @@ namespace Basis.BasisUI.HandHeldCamera
         private PanelSlider _giSaturationSlider;
         private PanelSlider _giObscuranceSlider;
         private PanelSlider _giRayLengthSlider;
-        private PanelSlider _giSmoothingSlider;
         private PanelToggle _giWideBlurToggle;
         private PanelToggle _giRayReuseToggle;
         private PanelToggle _giEmittersToggle;
@@ -69,13 +68,11 @@ namespace Basis.BasisUI.HandHeldCamera
             _giModeDropdown = PanelDropdown.CreateNewEntry(content);
             _giModeDropdown.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.mode"));
             _giModeDropdown.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.mode.tooltip"));
-            _giModeDropdown.AssignLocalizedEntries(
-                new List<string>(SMModuleGlobalIlluminationURP.ModeOptions),
-                new List<string> { "settings.graphics.gi.mode.radianceCascades", "settings.graphics.gi.mode.rayTraced" });
+            SMModuleGlobalIlluminationURP.AssignModeEntries(_giModeDropdown);
             _giModeDropdown.OnValueChanged = _ =>
             {
                 if (_activeCamera == null || _giModeDropdown == null) return;
-                _activeCamera.SetGlobalIlluminationOverrideMode(_giModeDropdown.Index);
+                _activeCamera.SetGlobalIlluminationOverrideMode(Mathf.Max(0, System.Array.IndexOf(SMModuleGlobalIlluminationURP.ModeOptions, _giModeDropdown.Value)));
                 RefreshGlobalIlluminationModeGating();
             };
 
@@ -159,13 +156,6 @@ namespace Basis.BasisUI.HandHeldCamera
                 BasisSettingsDefaults.GI_RAY_LENGTH_MIN, BasisSettingsDefaults.GI_RAY_LENGTH_MAX, false, 1, ValueDisplayMode.Raw));
             _giRayLengthSlider.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.rayLength.tooltip"));
             _giRayLengthSlider.OnValueChanged = v => _activeCamera?.SetGlobalIlluminationOverrideRayLength(v);
-
-            _giSmoothingSlider = PanelSlider.CreateNew(content);
-            _giSmoothingSlider.SetSliderSettings(PanelSlider.SliderSettings.Advanced(
-                BasisLocalization.Get("settings.graphics.gi.smoothing"),
-                BasisSettingsDefaults.GI_SMOOTHING_MIN, BasisSettingsDefaults.GI_SMOOTHING_MAX, false, 2, ValueDisplayMode.Raw));
-            _giSmoothingSlider.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.smoothing.tooltip"));
-            _giSmoothingSlider.OnValueChanged = v => _activeCamera?.SetGlobalIlluminationOverrideSmoothing(v);
 
             _giWideBlurToggle = PanelToggle.CreateNewEntry(content);
             _giWideBlurToggle.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.wideBlur"));
@@ -258,6 +248,7 @@ namespace Basis.BasisUI.HandHeldCamera
 
             BasisGlobalIlluminationCaptureOverride gi = _activeCamera.GlobalIlluminationOverride;
             _giModeDropdown?.SetValueWithoutNotify(gi.Mode);
+            if (_giModeDropdown != null) { SMModuleGlobalIlluminationURP.ShowRunningMode(_giModeDropdown); }
             _giLayersDropdown?.SetValueWithoutNotify(gi.Layers);
             _giSkinnedMeshesDropdown?.SetValueWithoutNotify(gi.SkinnedMeshes);
             _giQualityDropdown?.SetValueWithoutNotify(gi.Quality);
@@ -267,7 +258,6 @@ namespace Basis.BasisUI.HandHeldCamera
             _giSaturationSlider?.SetValueWithoutNotify(gi.Saturation);
             _giObscuranceSlider?.SetValueWithoutNotify(gi.Obscurance);
             _giRayLengthSlider?.SetValueWithoutNotify(gi.RayLength);
-            _giSmoothingSlider?.SetValueWithoutNotify(gi.Smoothing);
             _giWideBlurToggle?.SetValueWithoutNotify(gi.WideBlur);
             _giRayReuseToggle?.SetValueWithoutNotify(gi.RayReuse);
             _giEmittersToggle?.SetValueWithoutNotify(gi.Emitters);
@@ -300,7 +290,6 @@ namespace Basis.BasisUI.HandHeldCamera
             _giSaturationSlider?.gameObject.SetActive(overriding);
             _giObscuranceSlider?.gameObject.SetActive(overriding);
             _giRayLengthSlider?.gameObject.SetActive(overriding);
-            _giSmoothingSlider?.gameObject.SetActive(overriding);
             _giWideBlurToggle?.gameObject.SetActive(overriding);
             _giRayReuseToggle?.gameObject.SetActive(overriding);
             _giEmittersToggle?.gameObject.SetActive(overriding);
@@ -332,7 +321,7 @@ namespace Basis.BasisUI.HandHeldCamera
         {
             bool overriding = _activeCamera != null && _activeCamera.OverrideGlobalIllumination;
             bool rayTraced = overriding && _giModeDropdown != null &&
-                _giModeDropdown.Index == System.Array.IndexOf(SMModuleGlobalIlluminationURP.ModeOptions, "Ray Traced");
+                _giModeDropdown.Value == SMModuleGlobalIlluminationURP.ModeOptions[1];
 
             _giSkinnedMeshesDropdown?.gameObject.SetActive(overriding && rayTraced);
             _giLayersDropdown?.gameObject.SetActive(overriding && rayTraced);
