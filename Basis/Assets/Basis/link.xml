@@ -5,6 +5,7 @@
     <assembly fullname="Basis Framework" preserve="all" />
     <assembly fullname="Basis.Addon.SnapControls" preserve="all" />
     <assembly fullname="Basis.AuthoredMotion" preserve="all" />
+    <assembly fullname="Basis.Capture" preserve="all" />
     <assembly fullname="Basis.Constraints" preserve="all" />
     <assembly fullname="Basis.Developer.Exceptions" preserve="all" />
     <assembly fullname="Basis.Developer.Recorder" preserve="all" />
@@ -51,6 +52,7 @@
     <assembly fullname="BasisTrackerObjects" preserve="all" />
     <assembly fullname="BasisVehicles" preserve="all" />
     <assembly fullname="BasisVehiclesNetwork" preserve="all" />
+    <assembly fullname="BasisWebXR" preserve="all" />
     <assembly fullname="BouncyCastle.Cryptography" preserve="all" />
     <assembly fullname="Cilbox" preserve="all" />
     <assembly fullname="Crypto" preserve="all" />
@@ -123,6 +125,8 @@
     <assembly fullname="Unity.Services.Core.Internal" preserve="all" />
     <assembly fullname="Unity.Services.Core.Networking" preserve="all" />
     <assembly fullname="Unity.Services.Core.Registration" preserve="all" />
+    <assembly fullname="Unity.Services.Core.Releases" preserve="all" />
+    <assembly fullname="Unity.Services.Core.Releases.Internal" preserve="all" />
     <assembly fullname="Unity.Services.Core.Scheduler" preserve="all" />
     <assembly fullname="Unity.Services.Core.Telemetry" preserve="all" />
     <assembly fullname="Unity.Services.Core.Threading" preserve="all" />
@@ -194,6 +198,7 @@
     <assembly fullname="enumflags2_derive-525076d24b00f360" preserve="all" />
     <assembly fullname="enumflags2_derive-7fceffd1e29ec424" preserve="all" />
     <assembly fullname="enumflags2_derive-ada6b6bcb00bda33" preserve="all" />
+    <assembly fullname="enumflags2_derive-c3d9b4a247372dea" preserve="all" />
     <assembly fullname="futures_macro-19560f72539d506e" preserve="all" />
     <assembly fullname="futures_macro-509a3c4468a7d7be" preserve="all" />
     <assembly fullname="futures_macro-97b4a8061873a9cf" preserve="all" />
@@ -259,6 +264,7 @@
     <assembly fullname="tokio_macros-abab198d34cf11c5" preserve="all" />
     <assembly fullname="tokio_macros-b31743922a80ef41" preserve="all" />
     <assembly fullname="tracing_attributes-08465c5a9229b9c2" preserve="all" />
+    <assembly fullname="tracing_attributes-282a578db6df8f4b" preserve="all" />
     <assembly fullname="tracing_attributes-884deab0237cbf1a" preserve="all" />
     <assembly fullname="tracing_attributes-9674f4ca17e91064" preserve="all" />
     <assembly fullname="tracing_attributes-aa6a68f70ba45f70" preserve="all" />
@@ -278,6 +284,7 @@
     <assembly fullname="yoke_derive-f175868e173c721f" preserve="all" />
     <assembly fullname="zbus_macros-00ba31ca8a1d6fa6" preserve="all" />
     <assembly fullname="zbus_macros-164d9aa756dcf3e8" preserve="all" />
+    <assembly fullname="zbus_macros-e37170ee7595a454" preserve="all" />
     <assembly fullname="zbus_macros-f8aee06ee9c1c9e1" preserve="all" />
     <assembly fullname="zerocopy_derive-246ed8c1e1200200" preserve="all" />
     <assembly fullname="zerocopy_derive-444ce6847b694bfb" preserve="all" />

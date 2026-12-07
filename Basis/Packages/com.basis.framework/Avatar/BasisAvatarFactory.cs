@@ -120,6 +120,10 @@ namespace Basis.Scripts.Avatar
             Player.OnAvatarFailedStateChanged?.Invoke();
             return true;
         }
+        public static bool RefusedByDownloadLimit(BasisRemotePlayer Player, BasisLoadableBundle Bundle)
+        {
+            return DownloadSectionBytes(Bundle?.BasisBundleConnector) > RemoteDownloadLimit(Player);
+        }
         private static long DownloadSectionBytes(BasisBundleConnector Connector)
         {
             BasisBundleGenerated[] sections = Connector?.BasisBundleGenerated;
@@ -243,6 +247,15 @@ namespace Basis.Scripts.Avatar
                         break;
                 }
 
+                token.ThrowIfCancellationRequested();
+
+                if (Mode == 0 && Output != null && !await BasisVrmLicenseNotice.ConfirmIfRestricted(BasisLoadableBundle, Output, token))
+                {
+                    GameObject.Destroy(Output);
+                    _ = BasisLoadHandler.RequestDeIncrementOfBundle(BasisLoadableBundle);
+                    if (Player.BasisAvatar == null) LoadAvatarAfterError(Player, Position, Rotation);
+                    return false;
+                }
                 token.ThrowIfCancellationRequested();
 
                 InitializePlayerAvatar(Player, Output, harvestedHeadChop);
@@ -424,6 +437,7 @@ namespace Basis.Scripts.Avatar
                 if (!playerToken.IsCancellationRequested)
                 {
                     FallBackAfterFailedRemoteLoad(Player, BasisLoadableBundle, Position, Rotation);
+                    if (Mode == 0) BasisAvatarShareRequests.OnRemoteLoadFailed(Player, BasisLoadableBundle);
                 }
             }
             finally
@@ -884,6 +898,14 @@ namespace Basis.Scripts.Avatar
             if (Player.BasisAvatar != null)
             {
                 UnityEngine.Object.DontDestroyOnLoad(Player.BasisAvatar.gameObject);
+                Renderer[] firstPersonOnly = Player.BasisAvatar.FirstPersonOnlyRenderers;
+                for (int Index = 0; firstPersonOnly != null && Index < firstPersonOnly.Length; Index++)
+                {
+                    if (firstPersonOnly[Index] != null)
+                    {
+                        firstPersonOnly[Index].enabled = false;
+                    }
+                }
             }
             try
             {

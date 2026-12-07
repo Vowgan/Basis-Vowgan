@@ -22,7 +22,7 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
         public Texture source;
         public RenderTexture scratch;
         public uint first, count, texel, width, height, row, hdr;
-        public Vector4Int layout0, layout1;
+        public Vector4Int layout0, layout1, layout2;
     }
 
     public struct Vector4Int { public int x, y, z, w; public Vector4Int(int x, int y, int z, int w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
@@ -140,6 +140,16 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
     }
     private static readonly int idEmissionBaseColorAsMap = Shader.PropertyToID("_EmissionBaseColorAsMap"), idEmissionMainStrength = Shader.PropertyToID("_EmissionMainStrength");
     private static readonly int idCull = Shader.PropertyToID("_Cull");
+    private static readonly int idTileDiscardEnable = Shader.PropertyToID("_EnableUDIMDiscardOptions"), idTileDiscardCompile = Shader.PropertyToID("_UDIMDiscardCompile"), idTileDiscardUV = Shader.PropertyToID("_UDIMDiscardUV");
+    private static readonly int[] idTileDiscardRows = { Shader.PropertyToID("_UDIMDiscardRow0_0"), Shader.PropertyToID("_UDIMDiscardRow0_1"), Shader.PropertyToID("_UDIMDiscardRow0_2"), Shader.PropertyToID("_UDIMDiscardRow0_3"), Shader.PropertyToID("_UDIMDiscardRow1_0"), Shader.PropertyToID("_UDIMDiscardRow1_1"), Shader.PropertyToID("_UDIMDiscardRow1_2"), Shader.PropertyToID("_UDIMDiscardRow1_3"), Shader.PropertyToID("_UDIMDiscardRow2_0"), Shader.PropertyToID("_UDIMDiscardRow2_1"), Shader.PropertyToID("_UDIMDiscardRow2_2"), Shader.PropertyToID("_UDIMDiscardRow2_3"), Shader.PropertyToID("_UDIMDiscardRow3_0"), Shader.PropertyToID("_UDIMDiscardRow3_1"), Shader.PropertyToID("_UDIMDiscardRow3_2"), Shader.PropertyToID("_UDIMDiscardRow3_3") };
+    private static readonly int idAlphaMod = Shader.PropertyToID("_AlphaMod"), idAlphaForceOpaque = Shader.PropertyToID("_AlphaForceOpaque");
+    private static readonly int idAlphaMask = Shader.PropertyToID("_AlphaMask"), idAlphaMaskMode = Shader.PropertyToID("_MainAlphaMaskMode"), idAlphaMaskUV = Shader.PropertyToID("_AlphaMaskUV"), idAlphaMaskInvert = Shader.PropertyToID("_AlphaMaskInvert");
+    private static readonly int idAlphaMaskR = Shader.PropertyToID("_AlphaMaskR"), idAlphaMaskG = Shader.PropertyToID("_AlphaMaskG"), idAlphaMaskB = Shader.PropertyToID("_AlphaMaskB"), idAlphaMaskA = Shader.PropertyToID("_AlphaMaskA");
+    private static readonly int idAlphaMaskMinMax = Shader.PropertyToID("_AlphaMaskMinMax"), idAlphaMaskStrength = Shader.PropertyToID("_AlphaMaskBlendStrength"), idAlphaMaskValue = Shader.PropertyToID("_AlphaMaskValue");
+    private static readonly int idDissolveEnable = Shader.PropertyToID("_EnableDissolve"), idDissolveType = Shader.PropertyToID("_DissolveType"), idDissolveAlpha = Shader.PropertyToID("_DissolveAlpha"), idDissolveAlphaOnly = Shader.PropertyToID("_DissolveAlphaOnly");
+    private static readonly int idDissolveColor = Shader.PropertyToID("_DissolveTextureColor"), idDissolveNoise = Shader.PropertyToID("_DissolveNoiseTexture"), idDissolveNoiseUV = Shader.PropertyToID("_DissolveNoiseTextureUV"), idDissolveNoiseInvert = Shader.PropertyToID("_DissolveInvertNoise");
+    private static readonly int idDissolveMask = Shader.PropertyToID("_DissolveMask"), idDissolveMaskUV = Shader.PropertyToID("_DissolveMaskUV"), idDissolveMaskInvert = Shader.PropertyToID("_DissolveMaskInvert"), idDissolveVertexColors = Shader.PropertyToID("_DissolveUseVertexColors");
+    private static readonly int idDissolveContinuous = Shader.PropertyToID("_ContinuousDissolveEnabled"), idDissolveSoftness = Shader.PropertyToID("_DissolveSoftness"), idDissolveEdgeEnabled = Shader.PropertyToID("_DissolveEdgeEnabled"), idDissolveEdgeWidth = Shader.PropertyToID("_DissolveEdgeWidth");
     private static readonly int idMetallic = Shader.PropertyToID("_Metallic"), idSmoothness = Shader.PropertyToID("_Smoothness"), idGlossiness = Shader.PropertyToID("_Glossiness");
     private static readonly Vector3[] ambientDirections = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
     private readonly Color[] ambientResults = new Color[6];
@@ -213,7 +223,7 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
         if (renderer is SkinnedMeshRenderer skinned)
         {
             Mesh shared = skinned.sharedMesh;
-            if (shared == null) { return null; }
+            if (shared == null || !CanTrace(shared)) { return null; }
             if (owner.mesh != null && !owner.mesh.released && ReferenceEquals(owner.mesh.mesh, shared) && ReferenceEquals(owner.mesh.skinned, skinned)) { return owner.mesh; }
             if (!skinnedMeshes.TryGetValue(skinned, out MeshRecord r) || r.mesh != shared)
             {
@@ -231,11 +241,14 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
         if (owner.mesh != null && !owner.mesh.released && owner.mesh.skinned == null && ReferenceEquals(owner.mesh.mesh, mesh)) { return owner.mesh; }
         if (!staticMeshes.TryGetValue(mesh, out MeshRecord record))
         {
+            if (!CanTrace(mesh)) { return null; }
             record = Describe(mesh);
             staticMeshes[mesh] = record;
         }
         return record;
     }
+
+    private static bool CanTrace(Mesh mesh) => mesh.isReadable || ((mesh.vertexBufferTarget & GraphicsBuffer.Target.Raw) != 0 && (mesh.indexBufferTarget & GraphicsBuffer.Target.Raw) != 0);
 
     private MeshRecord Describe(Mesh mesh)
     {
@@ -332,7 +345,7 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
             for (int i = 0; i < r.submeshFlags.Length; i++) { Push(BasisExternalRayTracer.OpMeshSubmesh, r.id, (uint)r.submeshStarts[i], (uint)r.submeshCounts[i], r.submeshFlags[i]); }
             r.defined = true;
         }
-        if (!TryLayout(mesh, out Vector4Int layout0, out Vector4Int layout1, out int stream0, out int stream1)) { return false; }
+        if (!TryLayout(mesh, out Vector4Int layout0, out Vector4Int layout1, out Vector4Int layout2, out int stream0, out int stream1)) { return false; }
         while (r.uploadedVertices < r.vertexCount)
         {
             uint want = (uint)Mathf.Min(r.vertexCount - r.uploadedVertices, 65536);
@@ -343,7 +356,7 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
             GraphicsBuffer s1 = stream1 == stream0 ? s0 : mesh.GetVertexBuffer(stream1);
             disposeNow.Add(s0);
             if (s1 != s0) { disposeNow.Add(s1); }
-            Jobs.Add(new Job { kind = JobKind.Vertices, stream0 = s0, stream1 = s1, first = (uint)r.uploadedVertices, count = count, texel = at, layout0 = layout0, layout1 = layout1 });
+            Jobs.Add(new Job { kind = JobKind.Vertices, stream0 = s0, stream1 = s1, first = (uint)r.uploadedVertices, count = count, texel = at, layout0 = layout0, layout1 = layout1, layout2 = layout2 });
             Push(BasisExternalRayTracer.OpMeshVertices, r.id, (uint)r.uploadedVertices, count, at);
             r.uploadedVertices += (int)count;
         }
@@ -370,10 +383,11 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
         return true;
     }
 
-    private static bool TryLayout(Mesh mesh, out Vector4Int layout0, out Vector4Int layout1, out int stream0, out int stream1)
+    private static bool TryLayout(Mesh mesh, out Vector4Int layout0, out Vector4Int layout1, out Vector4Int layout2, out int stream0, out int stream1)
     {
         layout0 = default;
         layout1 = default;
+        layout2 = default;
         stream0 = mesh.GetVertexAttributeStream(VertexAttribute.Position);
         stream1 = stream0;
         if (stream0 < 0) { return false; }
@@ -397,7 +411,20 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
                 uv1 = FormatCode(mesh.GetVertexAttributeFormat(VertexAttribute.TexCoord1));
                 uv1Offset = mesh.GetVertexAttributeOffset(VertexAttribute.TexCoord1);
             }
-            layout1 = new Vector4Int(mesh.GetVertexBufferStride(stream1), mesh.GetVertexAttributeOffset(VertexAttribute.TexCoord0), uv1Offset, (int)(uv0 | (uv1 << 8)));
+            uint uv2 = 0, uv3 = 0;
+            int uv2Offset = 0, uv3Offset = 0;
+            if (mesh.HasVertexAttribute(VertexAttribute.TexCoord2) && mesh.GetVertexAttributeStream(VertexAttribute.TexCoord2) == stream1)
+            {
+                uv2 = FormatCode(mesh.GetVertexAttributeFormat(VertexAttribute.TexCoord2));
+                uv2Offset = mesh.GetVertexAttributeOffset(VertexAttribute.TexCoord2);
+            }
+            if (mesh.HasVertexAttribute(VertexAttribute.TexCoord3) && mesh.GetVertexAttributeStream(VertexAttribute.TexCoord3) == stream1)
+            {
+                uv3 = FormatCode(mesh.GetVertexAttributeFormat(VertexAttribute.TexCoord3));
+                uv3Offset = mesh.GetVertexAttributeOffset(VertexAttribute.TexCoord3);
+            }
+            layout1 = new Vector4Int(mesh.GetVertexBufferStride(stream1), mesh.GetVertexAttributeOffset(VertexAttribute.TexCoord0), uv1Offset, unchecked((int)(uv0 | (uv1 << 8) | (uv2 << 16) | (uv3 << 24))));
+            layout2 = new Vector4Int(uv2Offset, uv3Offset, 0, 0);
         }
         else
         {
@@ -551,6 +578,8 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
     {
         submeshFlags = BasisExternalRayTracer.SubmeshOpaque;
         emissionPower = 0f;
+        float emissionBase = 0f;
+        uint alphaBits = 0;
         BasisExternalRayMaterial result = new BasisExternalRayMaterial { baseColor = Vector4.one, baseST = new Vector4(1, 1, 0, 0), emissionST = new Vector4(1, 1, 0, 0), baseTexture = -1, emissionTexture = -1, cutoff = 0.5f };
         if (m == null) { return result; }
         if (hasBlock) { renderer.GetPropertyBlock(block, index); }
@@ -572,8 +601,8 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
             result.emissionTexture = slot0.map;
             result.emissionST = slot0.map >= 0 ? slot0.mapST : slot0.mask >= 0 ? slot0.maskST : result.baseST;
             if (slot0.mask >= 0) { result.emission.w = BitConverter.Int32BitsToSingle(0x40000000 | slot0.channel | (slot0.invert ? 4 : 0) | (slot0.mask << 8)); }
-            if (slot0.baseAsMap) { result.emissionBase = 1f; }
-            else if (Has(m, idEmissionMainStrength)) { result.emissionBase = Mathf.Clamp01(ReadFloat(m, hasBlock, idEmissionMainStrength, 0f)); }
+            if (slot0.baseAsMap) { emissionBase = 1f; }
+            else if (Has(m, idEmissionMainStrength)) { emissionBase = Mathf.Clamp01(ReadFloat(m, hasBlock, idEmissionMainStrength, 0f)); }
             emissionPower = Mathf.Max(slot0.color.x, Mathf.Max(slot0.color.y, slot0.color.z));
         }
         uint secondary = 0;
@@ -591,11 +620,94 @@ public unsafe sealed class BasisExternalRayScene : IDisposable
             if (BasisGlobalIlluminationMaterialAlpha.LightPassesThrough(m, hasBlock ? block : null)) { result.cutoff = 2f; }
         }
         else if (kind == BasisGlobalIlluminationAlphaKind.Cutout) { result.alphaMode = BasisExternalRayTracer.AlphaCutout; submeshFlags = BasisExternalRayTracer.SubmeshAlphaTest; }
+        if (result.alphaMode != BasisExternalRayTracer.AlphaOpaque && Has(m, idAlphaForceOpaque) && ReadFloat(m, hasBlock, idAlphaForceOpaque, 0f) > 0.5f)
+        {
+            result.alphaMode = BasisExternalRayTracer.AlphaOpaque;
+            submeshFlags = BasisExternalRayTracer.SubmeshOpaque;
+        }
+        else if (result.alphaMode != BasisExternalRayTracer.AlphaOpaque && result.cutoff <= 1f && Has(m, idAlphaMod))
+        {
+            float shifted = result.cutoff - ReadFloat(m, hasBlock, idAlphaMod, 0f);
+            result.cutoff = shifted > 1f ? 2f : Mathf.Max(shifted, 0f);
+        }
+        if (Has(m, idTileDiscardRows[0]) && (ReadFloat(m, hasBlock, idTileDiscardEnable, 0f) > 0.5f || ReadFloat(m, hasBlock, idTileDiscardCompile, 0f) > 0.5f))
+        {
+            uint tiles = 0;
+            for (int t = 0; t < 16; t++) { if (ReadFloat(m, hasBlock, idTileDiscardRows[t], 0f) > 0.5f) { tiles |= 1u << t; } }
+            if (tiles != 0)
+            {
+                uint channel = (uint)Mathf.Clamp(Mathf.RoundToInt(ReadFloat(m, hasBlock, idTileDiscardUV, 0f)), 0, 3);
+                result.emissionTexture = unchecked((int)(((uint)result.emissionTexture & 0xffffu) | (tiles << 16)));
+                result.flags |= BasisExternalRayTracer.MaterialTileDiscard | (channel << BasisExternalRayTracer.MaterialTileChannelShift);
+                if ((submeshFlags & BasisExternalRayTracer.SubmeshOpaque) != 0) { submeshFlags = BasisExternalRayTracer.SubmeshAlphaTest; }
+            }
+        }
+        if (result.alphaMode != BasisExternalRayTracer.AlphaOpaque) { ReadAlphaOperator(m, hasBlock, result.baseST, ref result, out alphaBits); }
         result.alphaMode |= secondary;
-        result.metallic = ReadFloat(m, hasBlock, idMetallic, 0f);
+        result.surface = (uint)Mathf.RoundToInt(Mathf.Clamp01(ReadFloat(m, hasBlock, idMetallic, 0f)) * 255f) | (uint)Mathf.RoundToInt(emissionBase * 255f) << 8 | alphaBits;
         if (avatar) { result.flags |= BasisExternalRayTracer.MaterialAnimated; }
         if (m.doubleSidedGI || (Has(m, idCull) && ReadFloat(m, hasBlock, idCull, 2f) < 0.5f)) { result.flags |= BasisExternalRayTracer.MaterialDoubleSided; }
         return result;
+    }
+
+    private bool AlphaTexture(Material m, bool hasBlock, int textureId, int uvId, Vector4 baseST, out uint slot, out uint uv)
+    {
+        slot = 0;
+        uv = 0;
+        Texture t = ReadTexture(m, hasBlock, textureId);
+        int channel = Mathf.RoundToInt(ReadFloat(m, hasBlock, uvId, 0f));
+        if (t == null || channel < 0 || channel > 3 || ReadST(m, textureId) != baseST) { return false; }
+        int index = TextureFor(t, false);
+        if (index < 0 || index >= 0xfff) { return false; }
+        slot = (uint)(index + 1);
+        uv = (uint)channel;
+        return true;
+    }
+
+    private static void PackAlphaOperator(ref BasisExternalRayMaterial result, uint slot, uint uv, uint channel, uint op, float scale, float offset, out uint bits)
+    {
+        result.flags |= uv << BasisExternalRayTracer.MaterialAlphaChannelShift;
+        bits = slot << 16 | channel << 28 | op << 30;
+        result.alphaOp = Mathf.FloatToHalf(Mathf.Clamp(scale, -60000f, 60000f)) | (uint)Mathf.FloatToHalf(Mathf.Clamp(offset, -60000f, 60000f)) << 16;
+    }
+
+    private bool ReadDissolve(Material m, bool hasBlock, Vector4 baseST, ref BasisExternalRayMaterial result, out uint bits)
+    {
+        bits = 0;
+        const float sharp = 32f;
+        if (!Has(m, idDissolveAlpha) || ReadFloat(m, hasBlock, idDissolveEnable, 0f) < 0.5f || Mathf.RoundToInt(ReadFloat(m, hasBlock, idDissolveType, 1f)) != 1) { return false; }
+        if (ReadFloat(m, hasBlock, idDissolveContinuous, 0f) > 0.5f || Mathf.RoundToInt(ReadFloat(m, hasBlock, idDissolveVertexColors, 0f)) != 0) { return false; }
+        float amount = Mathf.Clamp01(ReadFloat(m, hasBlock, idDissolveAlpha, 0f));
+        if (amount <= 0f || (ReadFloat(m, hasBlock, idDissolveAlphaOnly, 0f) < 0.5f && ReadColor(m, hasBlock, idDissolveColor, Color.white).a >= 0.5f)) { return false; }
+        float padding = Mathf.Max(ReadFloat(m, hasBlock, idDissolveSoftness, 0f) + (ReadFloat(m, hasBlock, idDissolveEdgeEnabled, 0f) > 0.5f ? ReadFloat(m, hasBlock, idDissolveEdgeWidth, 0f) : 0f), 0.01f);
+        bool invertNoise = ReadFloat(m, hasBlock, idDissolveNoiseInvert, 0f) > 0.5f, invertMask = ReadFloat(m, hasBlock, idDissolveMaskInvert, 0f) > 0.5f;
+        bool hasNoise = ReadTexture(m, hasBlock, idDissolveNoise) != null, hasMask = ReadTexture(m, hasBlock, idDissolveMask) != null;
+        if (hasMask)
+        {
+            float gradient = hasNoise ? 0.5f : invertNoise ? 0f : 1f, threshold = (gradient + padding) / (1f + 2f * padding);
+            if (AlphaTexture(m, hasBlock, idDissolveMask, idDissolveMaskUV, baseST, out uint maskSlot, out uint maskUv)) { PackAlphaOperator(ref result, maskSlot, maskUv, 0, 1, invertMask ? sharp * amount : -sharp * amount, sharp * (threshold - (invertMask ? amount : 0f)), out bits); }
+            return true;
+        }
+        float edge = Mathf.Lerp(-padding, 1f + padding, invertMask ? 0f : amount);
+        if (hasNoise)
+        {
+            if (AlphaTexture(m, hasBlock, idDissolveNoise, idDissolveNoiseUV, baseST, out uint noiseSlot, out uint noiseUv)) { PackAlphaOperator(ref result, noiseSlot, noiseUv, 0, 1, invertNoise ? -sharp : sharp, invertNoise ? sharp * (1f - edge) : -sharp * edge, out bits); }
+            return true;
+        }
+        if ((invertNoise ? 0f : 1f) < edge) { result.baseColor.w = 0f; }
+        return true;
+    }
+
+    private void ReadAlphaOperator(Material m, bool hasBlock, Vector4 baseST, ref BasisExternalRayMaterial result, out uint bits)
+    {
+        if (ReadDissolve(m, hasBlock, baseST, ref result, out bits)) { return; }
+        int mode = Mathf.RoundToInt(ReadFloat(m, hasBlock, idAlphaMaskMode, 0f));
+        if (mode < 1 || mode > 4 || !AlphaTexture(m, hasBlock, idAlphaMask, idAlphaMaskUV, baseST, out uint slot, out uint uv)) { return; }
+        uint channel = ReadFloat(m, hasBlock, idAlphaMaskR, 1f) > 0.5f ? 0u : ReadFloat(m, hasBlock, idAlphaMaskG, 0f) > 0.5f ? 1u : ReadFloat(m, hasBlock, idAlphaMaskB, 0f) > 0.5f ? 2u : ReadFloat(m, hasBlock, idAlphaMaskA, 0f) > 0.5f ? 3u : 0u;
+        Vector4 range = m.HasVector(idAlphaMaskMinMax) ? m.GetVector(idAlphaMaskMinMax) : new Vector4(0f, 1f, 0f, 0f);
+        float scale = ReadFloat(m, hasBlock, idAlphaMaskStrength, 1f) / Mathf.Max(range.y - range.x, 0.0001f), offset = ReadFloat(m, hasBlock, idAlphaMaskValue, 0f) - range.x * scale;
+        if (ReadFloat(m, hasBlock, idAlphaMaskInvert, 0f) > 0.5f) { scale = -scale; offset = 1f - offset; }
+        PackAlphaOperator(ref result, slot, uv, channel, (uint)(mode - 1), scale, offset, out bits);
     }
 
     private bool ReadEmissionSlot(Material m, bool hasBlock, int slot, float emissionScale, Vector4 baseST, out EmissionSlot result)

@@ -222,9 +222,13 @@ namespace Basis.BasisUI
         private static string TitleFor(BasisNotification n) =>
             string.IsNullOrEmpty(n.Title) ? BasisLocalization.Get("notifications.dialog.generic") : n.Title;
 
-        private static string KindLabel(BasisDownloadKind kind)
+        private static string KindLabel(BasisDownload d)
         {
-            switch (kind)
+            if (!string.IsNullOrEmpty(d.KindLabelKey))
+            {
+                return BasisLocalization.Get(d.KindLabelKey);
+            }
+            switch (d.Kind)
             {
                 case BasisDownloadKind.World:
                     return BasisLocalization.Get("notifications.downloads.kind.world");
@@ -235,9 +239,13 @@ namespace Basis.BasisUI
             }
         }
 
-        private static string KindIcon(BasisDownloadKind kind)
+        private static string KindIcon(BasisDownload d)
         {
-            switch (kind)
+            if (!string.IsNullOrEmpty(d.KindIconAddress))
+            {
+                return d.KindIconAddress;
+            }
+            switch (d.Kind)
             {
                 case BasisDownloadKind.World:
                     return AddressableAssets.Sprites.World;
@@ -251,12 +259,12 @@ namespace Basis.BasisUI
         private static string DownloadTitle(BasisDownload d)
         {
             if (d.Kind == BasisDownloadKind.Avatar && !string.IsNullOrWhiteSpace(d.Owner)) return d.Owner;
-            return d.ContentName ?? UrlLeaf(d.Url) ?? KindLabel(d.Kind);
+            return d.ContentName ?? UrlLeaf(d.Url) ?? KindLabel(d);
         }
 
         private static string DownloadSummary(BasisDownload d)
         {
-            string summary = KindLabel(d.Kind);
+            string summary = KindLabel(d);
             string name = d.ContentName;
             if (name != null && !string.Equals(name, DownloadTitle(d), StringComparison.Ordinal))
             {
@@ -545,6 +553,8 @@ namespace Basis.BasisUI
             private PanelElementDescriptor _downloadDialogStatus;
             private int _downloadDialogPercent = -1;
             private string _downloadDialogStage;
+            private PanelElementDescriptor _downloadDialogDetails;
+            private string _downloadDialogDetailsText, _downloadDialogTitle;
 
             private readonly Dictionary<Guid, DownloadCard> _downloadCards = new();
             private readonly HashSet<Guid> _liveDownloadIds = new();
@@ -1031,7 +1041,7 @@ namespace Basis.BasisUI
                 card.Cancelling = false;
                 card.Button.Descriptor.SetTitle(DownloadTitle(download));
 
-                string icon = KindIcon(download.Kind);
+                string icon = KindIcon(download);
                 if (!string.Equals(card.IconAddress, icon, StringComparison.Ordinal))
                 {
                     card.IconAddress = icon;
@@ -1286,7 +1296,7 @@ namespace Basis.BasisUI
                 BasisMenuPanel panel = ResolvePanel();
                 if (panel == null || _downloadDialog != null) return;
 
-                DialogBox<bool> dialog = DialogBox<bool>.Create(panel, new Vector2(1000, 480), DownloadTitle(download), null, KindIcon(download.Kind));
+                DialogBox<bool> dialog = DialogBox<bool>.Create(panel, new Vector2(1000, 480), DownloadTitle(download), null, KindIcon(download));
                 if (dialog.Descriptor == null) return;
                 _downloadDialog = dialog;
                 _downloadDialogTarget = download;
@@ -1305,6 +1315,16 @@ namespace Basis.BasisUI
                 _downloadDialogStatus = status;
                 _downloadDialogPercent = -1;
                 _downloadDialogStage = null;
+                _downloadDialogDetails = null;
+                _downloadDialogDetailsText = null;
+                _downloadDialogTitle = DownloadTitle(download);
+                if (download.CancelAction != null || !string.IsNullOrEmpty(download.Details))
+                {
+                    PanelElementDescriptor details = PanelElementDescriptor.CreateNew(PanelElementDescriptor.ElementStyles.Entry, content);
+                    details.DisableRichText();
+                    details.SetTitle(string.Empty);
+                    _downloadDialogDetails = details;
+                }
                 RefreshDownloadDialog();
 
                 if (!string.IsNullOrEmpty(download.Url))
@@ -1320,7 +1340,7 @@ namespace Basis.BasisUI
                 ActionButton(actions, PanelButton.ButtonStyles.AcceptButton, "ui.ok").OnClicked += () => dialog.Cancel(false);
                 if (download.CanCancel && !download.CancelRequested)
                 {
-                    ActionButton(actions, PanelButton.ButtonStyles.CancelButton, "notifications.downloads.cancel", 300).OnClicked += () =>
+                    ActionButton(actions, PanelButton.ButtonStyles.CancelButton, download.CancelAction != null ? "notifications.downloads.cancelEveryone" : "notifications.downloads.cancel", 300).OnClicked += () =>
                     {
                         dialog.CloseWithResult(true);
                         BasisDownloadCenter.Cancel(download);
@@ -1336,6 +1356,8 @@ namespace Basis.BasisUI
                     _downloadDialog = null;
                     _downloadDialogTarget = null;
                     _downloadDialogStatus = null;
+                    _downloadDialogDetails = null;
+                    _downloadDialogDetailsText = null;
                 }
             }
 
@@ -1343,6 +1365,20 @@ namespace Basis.BasisUI
             {
                 BasisDownload download = _downloadDialogTarget;
                 if (download == null || _downloadDialogStatus == null) return;
+
+                string title = DownloadTitle(download);
+                if (_downloadDialog != null && _downloadDialog.Descriptor != null && !string.Equals(title, _downloadDialogTitle, StringComparison.Ordinal))
+                {
+                    _downloadDialogTitle = title;
+                    _downloadDialog.Descriptor.SetTitle(title);
+                }
+
+                string detailsText = download.Details;
+                if (_downloadDialogDetails != null && !ReferenceEquals(detailsText, _downloadDialogDetailsText))
+                {
+                    _downloadDialogDetailsText = detailsText;
+                    _downloadDialogDetails.SetDescription(detailsText ?? string.Empty);
+                }
 
                 int percent = DownloadPercent(download);
                 string stage = DownloadStage(download);

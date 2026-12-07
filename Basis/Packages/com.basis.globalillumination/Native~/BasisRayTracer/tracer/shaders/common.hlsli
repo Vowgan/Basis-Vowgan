@@ -32,11 +32,14 @@
 #define FLAG_PROBES 128
 #define FLAG_MOTION 512
 #define FLAG_BAKED_HYBRID 256
+#define FLAG_RESTIR_GI 1024
 #define MASK_DYNAMIC 2
 #define MASK_VISIBLE 0xFB
 #define HEAP_DIRTY 56
 #define HEAP_RING 9
 #define HEAP_BOUNDS 54
+#define HEAP_ALPHA_MIN 11
+#define MATERIAL_KNOWN_OPAQUE 16u
 
 #define SUBMESH_OPAQUE 1
 #define SUBMESH_ALPHA_TEST 2
@@ -48,6 +51,7 @@
 #define MATERIAL_DOUBLE_SIDED 1
 #define MATERIAL_UNLIT 2
 #define MATERIAL_EMITTER 8
+#define MATERIAL_TILE_DISCARD 128u
 #define INSTANCE_AVATAR 1
 #define INSTANCE_EMITTER 4
 #define INSTANCE_DYNAMIC 8
@@ -101,10 +105,11 @@ struct Material
     float4 emissionST;
     int baseTexture, emissionTexture;
     uint alphaMode;
-    float cutoff, metallic;
+    float cutoff;
+    uint surface;
     uint emission2;
     uint flags;
-    float emissionBase;
+    uint alphaOp;
 };
 
 struct Light
@@ -128,7 +133,7 @@ struct Mesh
 
 struct Submesh
 {
-    uint indexStart, indexCount, flags, pad;
+    uint indexStart, indexCount, flags, cdf;
 };
 
 [[vk::binding(0, 0)]] ConstantBuffer<Frame> frame : register(b0);

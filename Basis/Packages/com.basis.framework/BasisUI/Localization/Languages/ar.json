@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "يُطبَّق تغيير SDK الخاص بـ SteamVR بعد إعادة التشغيل. هل تريد إعادة التشغيل الآن؟" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "إعادة التشغيل الآن" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "لاحقًا" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "تشغيل تتبع العين؟" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} يدعم تتبع العين." },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "يقرأ Basis تتبع العين عبر أحدث SDK لـ SteamVR، وهو متوقف الآن. هل تريد تشغيله؟ يُطبَّق بعد إعادة التشغيل. إذا توقفت أذرع التحكم أو اليدان عن العمل بعد ذلك، أوقف «استخدام أحدث SDK لـ SteamVR» في الإعدادات ضمن SteamVR." },
     { "key": "trackerLinking.ignoreHandTracking", "value": "تجاهل أجهزة تتبّع اليد" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "اترك أجهزة التتبّع التي تنشرها برمجيات تتبّع اليد (HANDL، HANDR، VRLINKQ) خارج معايرة الجسم الكامل، بحيث لا يمكن منحها دور جسدي. أوقف هذا إذا كان أحد أجهزة تتبّع الجسم الحقيقية لديك يُبلغ بأحد تلك الأسماء." },
     { "key": "trackerLinking.continuousCalibration", "value": "المعايرة المستمرة" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "هذا الخادم لا يشارك الأفاتارات من الملفات المحلية." },
     { "key": "network.avatarShare.failed.tooLarge", "value": "هذا الأفاتار أكبر مما يسمح هذا الخادم بمشاركته." },
     { "key": "network.avatarShare.failed.generic", "value": "تعذرت مشاركة هذا الأفاتار عبر الخادم." },
+    { "key": "network.avatarRequest.title", "value": "مشاركة الأفاتار الخاص بك؟" },
+    { "key": "network.avatarRequest.body", "value": "لم يتمكن {0} من تنزيل الأفاتار الخاص بك. هل تريد مشاركته معه عبر هذا الخادم؟ سيتلقى فقط الأجزاء التي يحتاجها جهازه، وفقط أثناء اتصالك. إذا رفضت، سيستمر في رؤية أفاتار مؤقت." },
+    { "key": "network.avatarRequest.someone", "value": "شخص ما" },
     { "key": "network.legacyServer.title", "value": "الخادم قديم" },
     { "key": "network.legacyServer.body", "value": "يشغّل هذا الخادم إصدارًا أقدم من Basis (بروتوكول شبكة v{0}). انضممت في وضع التوافق، الذي يستخدم طريقة تسجيل الدخول الأقدم والأقل أمانًا. اطلب من مالك الخادم تحديثه." },
     { "key": "network.passwordServer.title", "value": "خادم أقدم" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "لم يُحمَّل — لم يُستحضر شيء." },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "أزل هذا العنصر. تُزال العناصر المتصلة بالشبكة للجميع؛ والعناصر المضبوطة على التحميل عند البدء تتوقف عن التحميل." },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "يلغي هذا التحميل. تُزال العناصر المتصلة بالشبكة لدى الجميع؛ وتتوقف العناصر المحلية عن التنزيل." },
+    { "key": "library.instantiated.predownload.downloading", "value": "جارٍ التنزيل {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "جارٍ التنزيل {0}%، {1} من {2} لاعبين جاهزون" },
+    { "key": "library.instantiated.predownload.waiting", "value": "تم التنزيل، في انتظار {0} من {1} لاعبين" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "فشل التنزيل هنا، في انتظار {0} من {1} لاعبين" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "إلغاء هذا للجميع." },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "لا يمكن إلغاء هذا إلا لمشرف أو للاعب الذي بدأه." },
     { "key": "library.shareable.avatar", "value": "أفاتار مشترك" },
     { "key": "library.shareable.prop", "value": "مجسم مشترك" },
     { "key": "library.shareable.world", "value": "عالم مشترك" },
@@ -2955,6 +2967,14 @@
       "value": "يتتبع ارتداد الضوء عبر نسخة فوكسلية ثلاثية الأبعاد من العالم من حولك، فيرتد أيضًا الضوء القادم من خلفك ومن وراء الزوايا ومن الأشياء المحجوبة. تبقى مرحلة الشاشة فوقها للتفاصيل الدقيقة."
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "إعادة استخدام عينات الارتداد (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "لتتبع المسار فقط. يتتبع كل بكسل شعاع ارتداد خاصًا به ويشارك ما وجده مع البكسلات المجاورة والإطارات التالية، بدلًا من قراءة ذاكرة الإضاءة المشتركة. تحصل الزوايا ونقاط التلامس والأجسام الصغيرة على ضوء ارتداد أدق بكثير، مقابل تكلفة إضافية على وحدة معالجة الرسومات. تحتفظ الأسطح ذات خرائط الإضاءة بإضاءتها المخبوزة."
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "مدى العالم"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "فرز حسب" },
     { "key": "library.sort.dateOldestToNewest", "value": "الأقدم أولًا" },
     { "key": "library.sort.dateNewestToOldest", "value": "الأحدث أولًا" },
+    { "key": "library.sort.builtInFirst", "value": "المدمجة أولًا" },
+    { "key": "library.sort.serverProvidedFirst", "value": "المقدمة من الخادم أولًا" },
     { "key": "library.filter.all", "value": "الكل" },
     { "key": "library.filterMode", "value": "تصفية" },
     { "key": "library.filter.embedded", "value": "مرفق" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "رتّب العناصر أبجديًا حسب الاسم." },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "أظهر أقدم العناصر أولًا." },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "أظهر أحدث العناصر المضافة أولًا." },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "أظهر العناصر المضمنة في التطبيق أولًا." },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "أظهر العناصر التي يقدمها الخادم الحالي أولًا." },
     { "key": "library.filter.all.tooltip", "value": "أظهر كل عنصر." },
     { "key": "library.filter.embedded.tooltip", "value": "أظهر فقط العناصر المرفقة مع Basis أو مع العالم." },
     { "key": "library.filter.local.tooltip", "value": "أظهر فقط العناصر المخزَّنة على هذا الجهاز." },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "العوالم والمجسمات والأفاتارات التي يجري تنزيلها أو تحميلها الآن. اختر واحدًا لمتابعة تقدمه أو إلغائه." },
     { "key": "notifications.downloads.empty", "value": "لا يوجد شيء قيد التنزيل الآن." },
     { "key": "notifications.downloads.cancel", "value": "إلغاء التنزيل" },
+    { "key": "notifications.downloads.waitingOn", "value": "في انتظار {0}" },
+    { "key": "notifications.downloads.andMore", "value": "{0} و{1} آخرين" },
+    { "key": "notifications.downloads.startedBy", "value": "بدأه {0}" },
+    { "key": "notifications.downloads.readyCount", "value": "{0} من {1} لاعبين جاهزون" },
+    { "key": "notifications.downloads.failedFor", "value": "فشل لدى {0}" },
+    { "key": "notifications.downloads.notResponding", "value": "لا يستجيبون: {0}" },
+    { "key": "notifications.downloads.server", "value": "الخادم" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "اللاعب {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "إلغاء للجميع" },
     { "key": "notifications.downloads.cancelling", "value": "جارٍ الإلغاء" },
     { "key": "notifications.downloads.waiting", "value": "في انتظار البدء" },
     { "key": "notifications.downloads.kind.world", "value": "عالم" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "مجسم" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "عالم" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "محتوى بدون اسم" },
-    { "key": "settings.cilboxPermissions.more", "value": "+{0} أخرى" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "فتح صفحات ويب في متصفحك" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "إغلاق Basis" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "التحكم في تطبيق Basis" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "لا يمكن للعوالم والمجسمات أن تطلب من اللاعبين فتح صفحات ويب في متصفحاتهم. الروابط التي يشاركها اللاعبون ككرات غير متأثرة. المشرفون غير متأثرين." },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "قفل مشاركة الأفاتارات المحلية" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "لا يمكن للاعبين مشاركة أفاتار من ملف على أجهزتهم عبر هذا الخادم، وتتوقف أي مشاركة جارية. من حمّله بالفعل يحتفظ به. لا يتأثر المشرفون. حدود الحجم والذاكرة موجودة في حماية الشبكة." },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "قفل طلبات مشاركة الأفاتار" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "يمنع اللاعبين غير المشرفين من مطالبة شخص لم يتمكنوا من تنزيل الأفاتار الخاص به بمشاركته عبر الخادم. لا يُسأل صاحب الأفاتار أبدًا. لا يتأثر المشرفون." },
     { "key": "library.shareable.portal", "value": "بوابة مشتركة" },
     { "key": "content.share.type.portal", "value": "بوابة" },
     { "key": "content.share.portal.go", "value": "انطلق" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "ستتم إضافة كل لاعب متصل الآن إلى قائمة السماح، وسيتمكن من الانضمام ما دام الخادم مقتصرًا على قائمة السماح."
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "تحقق من ترخيص هذه الصورة الرمزية"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "ينص ترخيص صورة VRM الرمزية هذه على أن مؤلفها {0} فقط يمكنه استخدامها كصورة رمزية. تأكد من أنه مسموح لك بارتدائها."
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "ينص ترخيص صورة VRM الرمزية هذه على أن {0} والأشخاص المرخص لهم منه فقط يمكنهم استخدامها كصورة رمزية. تأكد من حصولك على هذا الإذن."
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "حفظ صورة VRM الرمزية هذه؟"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "هل تريد نسخ {0} إلى مخزن الصور الرمزية في Basis؟ تبقى النسخة المحفوظة في مكتبتك حتى لو نُقل الملف الأصلي أو حُذف. اختر لا لارتدائها من مكانها الحالي."
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "المؤلف"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "ارتداؤه"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "إزالة من الصور الرمزية"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "لا يسمح ترخيص ملف VRM هذا بإعادة توزيعه، لذلك لم تتم مشاركته عبر الخادم."
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "وضع اليد الواحدة"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "يضع الحركة والدوران والقفز والقائمة والميكروفون على وحدة تحكم واحدة. تحريك العصا للأمام والخلف يحركك، ولليسار واليمين يديرك. الزر الأساسي للقفز، والزر الثانوي يفتح القائمة، والضغط على العصا يبدّل الميكروفون. يستبدل تعيينات إجراءات اليدين ما دام مفعّلاً."
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "تلقائي"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "يعمل تلقائياً ما دامت وحدة تحكم واحدة فقط متصلة."
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "إيقاف"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "استخدام وحدتي التحكم دائماً."
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "اليد اليسرى"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "التحكم بكل شيء من وحدة التحكم اليسرى."
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "اليد اليمنى"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "التحكم بكل شيء من وحدة التحكم اليمنى."
     }
   ]
 }

@@ -573,6 +573,11 @@ namespace BasisNetworkServer.Security
                         HandleGlobalFeatureToggle(peer, "Sharing video clips", BasisGlobalLockManager.ToggleVideoClips()));
                     break;
 
+                case AdminRequestMode.GlobalToggleAvatarShareRequests:
+                    Require(peer, PermNodes.ModerationGlobalLock, () =>
+                        HandleGlobalFeatureToggle(peer, "Asking others to share their avatar", BasisGlobalLockManager.ToggleAvatarShareRequests()));
+                    break;
+
                 case AdminRequestMode.GlobalToggleKeepSharedMediaOnLeave:
                     Require(peer, PermNodes.ModerationGlobalLock, () =>
                         HandleGlobalProtectionToggle(peer, "Keeping shared images and clips after their sharer leaves", BasisGlobalLockManager.ToggleKeepSharedMediaOnLeave()));
@@ -1483,7 +1488,7 @@ namespace BasisNetworkServer.Security
 
         public static void SendProtectionSettingsIfEditor(NetPeer peer)
         {
-            if (NetworkServer.PeerHasCapability(peer, BasisNetworkVersion.CapabilityProtectionSettings) && PermissionIntegration.HasValidRequirement(peer, PermNodes.ConfigurationEditor)) SendProtectionSettings(peer);
+            if (NetworkServer.PeerHasCapability(peer, BasisNetworkVersion.CapabilityProtectionSettings) && PermissionIntegration.PeerHas(peer, PermNodes.ConfigurationEditor)) SendProtectionSettings(peer);
         }
 
         private static void HandleProtectionSettingsSet(NetPeer peer, NetPacketReader reader)

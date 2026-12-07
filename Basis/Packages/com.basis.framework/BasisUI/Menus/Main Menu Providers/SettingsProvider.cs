@@ -84,7 +84,6 @@ namespace Basis.BasisUI
         /// </summary>
         public static Action<RectTransform> EyeTrackingDebugBuilder;
 
-        public static Action<RectTransform> AvatarCustomizationBuilder;
 
         /// <summary>
         /// External hook to append extra sections to the Tracker Settings tab. Packages
@@ -109,6 +108,7 @@ namespace Basis.BasisUI
         /// own its diagnostics UI without the framework referencing the package.
         /// </summary>
         public static readonly List<(string TitleKey, Action<RectTransform> Builder)> DeveloperSectionBuilders = new();
+        public static readonly List<(string TitleKey, Action<RectTransform> Builder)> GeneralSectionBuilders = new();
 
         /// <summary>
         /// Reset callbacks paired with <see cref="DeveloperSectionBuilders"/>; the General
@@ -358,7 +358,6 @@ namespace Basis.BasisUI
             AddLazyTab(tabGroup, "settings.tab.audio", () => AudioTab(tabGroup));
             AddLazyTab(tabGroup, "settings.tab.microphone", () => MicrophoneTab(tabGroup));
             AddLazyTab(tabGroup, "settings.tab.graphics", () => GraphicsTab(tabGroup));
-            AddLazyTab(tabGroup, "settings.tab.myavatar", () => SettingsProviderAvatarStats.AvatarStatsTab(tabGroup));
             AddLazyTab(tabGroup, "settings.tab.controls", () => SettingsProviderControllerConfig.OpenControllerConfig(tabGroup));
             AddLazyTab(tabGroup, ChatTabKey, () => ChatTab(tabGroup));
             AddLazyTab(tabGroup, "settings.tab.bodytracking", () => SettingsProviderIK.IKTab(tabGroup));
@@ -441,8 +440,7 @@ namespace Basis.BasisUI
         /// <paramref name="tabKey"/> is the localization key used both for the
         /// displayed label and for stable navigation across language changes.
         /// </summary>
-        private static void AddLazyTab(PanelTabGroup tabGroup, string tabKey, Func<PanelTabPage> builder)
-            => AddLazyTab(tabGroup, tabKey, BasisLocalization.Get(tabKey), builder);
+        private static void AddLazyTab(PanelTabGroup tabGroup, string tabKey, Func<PanelTabPage> builder) => AddLazyTab(tabGroup, tabKey, BasisLocalization.Get(tabKey), builder);
 
         private static void AddLazyTab(PanelTabGroup tabGroup, string tabKey, string label, Func<PanelTabPage> builder)
         {
@@ -667,6 +665,28 @@ namespace Basis.BasisUI
                 BasisLocalization.Get("settings.cilboxPermissions.title"),
                 () => SettingsProviderCilboxPermissions.BuildSection(container, descriptor),
                 false, _ => SettingsProviderCilboxPermissions.SettleSection(cilboxPermissionsSection, container));
+
+            for (int i = 0; i < GeneralSectionBuilders.Count; i++)
+            {
+                Action<RectTransform> builder = GeneralSectionBuilders[i].Builder;
+                PanelSectionToggle packageSection = null;
+                packageSection = PanelSectionToggleHelpers.CreateLazyBoxedSection(container,
+                    BasisLocalization.Get(GeneralSectionBuilders[i].TitleKey),
+                    () =>
+                    {
+                        int builderStart = container.childCount;
+                        try { builder?.Invoke(container); }
+                        catch (Exception ex) { BasisDebug.LogWarning($"General section builder failed: {ex.Message}"); }
+                        for (int c = builderStart; c < container.childCount; c++)
+                        {
+                            if (container.GetChild(c).TryGetComponent(out PanelSectionToggle inner))
+                            {
+                                inner.OnExpandedChanged += _ => PanelSectionToggleHelpers.RebuildSectionLayout(packageSection, container);
+                            }
+                        }
+                    },
+                    false, _ => PanelSectionToggleHelpers.RebuildSectionLayout(packageSection, container));
+            }
 
             PanelSectionToggle developerSection = null;
             developerSection = PanelSectionToggleHelpers.CreateCollapsibleBoxedSection(container,
@@ -1068,6 +1088,30 @@ namespace Basis.BasisUI
             dropdownLanguage.AssignBinding(BasisSettingsDefaults.Language);
 
             dropdownLanguage.OnValueChanged += OnLanguageChanged;
+
+            PanelDropdown dropdownCjkStyle = PanelDropdown.CreateNewEntry(container);
+            dropdownCjkStyle.Descriptor.SetTitle(BasisLocalization.Get("settings.general.cjkGlyphStyle"));
+            dropdownCjkStyle.Descriptor.SetTooltip(BasisLocalization.Get("settings.general.cjkGlyphStyle.tooltip"));
+            dropdownCjkStyle.AssignLocalizedEntries(
+                new List<string>
+                {
+                    BasisTMPFontFallbacks.StyleAuto,
+                    BasisTMPFontFallbacks.StyleJapanese,
+                    BasisTMPFontFallbacks.StyleSimplifiedChinese,
+                    BasisTMPFontFallbacks.StyleTraditionalChinese,
+                    BasisTMPFontFallbacks.StyleHongKongChinese,
+                    BasisTMPFontFallbacks.StyleKorean,
+                },
+                new List<string>
+                {
+                    "settings.general.cjkGlyphStyle.auto",
+                    "settings.general.cjkGlyphStyle.ja",
+                    "settings.general.cjkGlyphStyle.zhHans",
+                    "settings.general.cjkGlyphStyle.zhHant",
+                    "settings.general.cjkGlyphStyle.zhHK",
+                    "settings.general.cjkGlyphStyle.ko",
+                });
+            dropdownCjkStyle.AssignBinding(BasisSettingsDefaults.CjkGlyphStyle);
 
             PanelSectionToggleHelpers.FinalizeBoxedSectionFromIndex(languageToggle, container, languageStart, false,_ => tabDescriptor?.ForceRebuild());
         }
@@ -2475,6 +2519,12 @@ namespace Basis.BasisUI
                 dropdownGiPathTracerAvatarRays.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPathTracerAvatarRays);
                 SettingsProviderBottleneckHints.Mark(dropdownGiPathTracerAvatarRays, BasisFrameCostSide.Gpu);
 
+                PanelToggle toggleGiPathTracerRestir = PanelToggle.CreateNewEntry(giGroup.ContentParent);
+                toggleGiPathTracerRestir.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.pathTracerRestir"));
+                toggleGiPathTracerRestir.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.pathTracerRestir.tooltip"));
+                toggleGiPathTracerRestir.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPathTracerRestir);
+                SettingsProviderBottleneckHints.Mark(toggleGiPathTracerRestir, BasisFrameCostSide.Gpu);
+
                 PanelToggle toggleGiWorldSpace = PanelToggle.CreateNewEntry(giGroup.ContentParent);
                 toggleGiWorldSpace.AssignBinding(BasisSettingsDefaults.GlobalIlluminationWorldSpace);
                 toggleGiWorldSpace.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.worldSpace"));
@@ -2771,17 +2821,20 @@ namespace Basis.BasisUI
 
                 void SetGiRowsActive(bool val)
                 {
-                    bool basis = val && !BasisLightingSolutions.PicksUnityGlobalIllumination(dropdownGiSolution.Value);
+                    bool basisSolution = !BasisLightingSolutions.PicksUnityGlobalIllumination(dropdownGiSolution.Value);
+                    bool basis = val && basisSolution;
                     bool rayTraced = basis && giCanTrace && dropdownGiMode.Value == "Ray Traced";
                     // dropdownGiSolution.Descriptor.SetActive(val);
                     dropdownGiSolution.Descriptor.SetActive(false);
                     showUnityGi(val && !basis);
-                    dropdownGiMode.Descriptor.SetActive(basis);
-                    bool pathTraced = basis && dropdownGiMode.Value == "Path Traced (Baked)";
-                    if (dropdownGiPathTracerBackend != null) { dropdownGiPathTracerBackend.Descriptor.SetActive(pathTraced); }
-                    if (dropdownGiPathTracerGpu != null) { dropdownGiPathTracerGpu.Descriptor.SetActive(pathTraced); }
+                    dropdownGiMode.Descriptor.SetActive(basisSolution);
+                    bool pathTracedPicked = basisSolution && dropdownGiMode.Value == "Path Traced (Baked)";
+                    bool pathTraced = basis && pathTracedPicked;
+                    if (dropdownGiPathTracerBackend != null) { dropdownGiPathTracerBackend.Descriptor.SetActive(pathTracedPicked); }
+                    if (dropdownGiPathTracerGpu != null) { dropdownGiPathTracerGpu.Descriptor.SetActive(pathTracedPicked); }
                     dropdownGiPathTracerRays.Descriptor.SetActive(pathTraced);
                     dropdownGiPathTracerAvatarRays.Descriptor.SetActive(pathTraced);
+                    toggleGiPathTracerRestir.Descriptor.SetActive(pathTraced);
                     bool cascades = basis && !rayTraced;
                     toggleGiWorldSpace.Descriptor.SetActive(cascades);
                     sliderGiWorldLevels.Descriptor.SetActive(cascades && toggleGiWorldSpace.Value);
@@ -3344,8 +3397,8 @@ namespace Basis.BasisUI
             PanelSectionToggleHelpers.FinalizeCollapsibleGroup(avatarsToggle, avatarsGroup, false,
                 _ => RebuildGroup(avatarsGroup));
 
-            // --- Foveated rendering: only where there is something to offer ---
-            if (BasisDeviceManagement.IsCurrentModeVR() || BasisVariableRateShadingFeature.IsSupported)
+            // --- Foveated rendering: only where there is something to offer; on desktop only with Show Developer Tab ---
+            if (BasisDeviceManagement.IsCurrentModeVR() || (BasisVariableRateShadingFeature.IsSupported && BasisSettingsDefaults.ShowDeveloperTab.RawValue))
             {
                 PanelElementDescriptor foveatedGroup = CreateSection("settings.graphics.group.foveated", out PanelSectionToggle foveatedToggle);
 
@@ -4267,6 +4320,7 @@ namespace Basis.BasisUI
             BasisSettingsDefaults.GlobalIlluminationPathTracerInProcess.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationPathTracerRays.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationPathTracerAvatarRays.ResetToDefault();
+            BasisSettingsDefaults.GlobalIlluminationPathTracerRestir.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationIgnoreBakedEmission.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationLightmappedReceive.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationIntensity.ResetToDefault();

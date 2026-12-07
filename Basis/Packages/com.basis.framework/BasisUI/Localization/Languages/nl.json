@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "De wijziging van de SteamVR-SDK wordt na een herstart actief. Nu herstarten?" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "Nu herstarten" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "Later" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "Eyetracking inschakelen?" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} heeft eyetracking." },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis leest dit via de nieuwste SteamVR SDK, die nu uit staat. Inschakelen? Dit wordt toegepast na een herstart. Als je controllers of handen daarna niet meer werken, zet Nieuwste SteamVR SDK gebruiken uit in Instellingen onder SteamVR." },
     { "key": "trackerLinking.ignoreHandTracking", "value": "Handtracking-apparaten Negeren" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "Laat de trackers die door handtracking-software worden gepubliceerd (HANDL, HANDR, VRLINKQ) buiten de full-body-kalibratie, zodat ze geen lichaamsrol kunnen krijgen. Schakel dit uit als een van je eigen echte lichaamstrackers een van die namen rapporteert." },
     { "key": "trackerLinking.continuousCalibration", "value": "Continue kalibratie" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "Deze server deelt geen avatars uit lokale bestanden." },
     { "key": "network.avatarShare.failed.tooLarge", "value": "Deze avatar is groter dan deze server deelt." },
     { "key": "network.avatarShare.failed.generic", "value": "Het delen van deze avatar via de server is niet gelukt." },
+    { "key": "network.avatarRequest.title", "value": "Je avatar delen?" },
+    { "key": "network.avatarRequest.body", "value": "{0} kon je avatar niet downloaden. Via deze server met die persoon delen? Diegene ontvangt alleen de delen die het apparaat nodig heeft, en alleen zolang je verbonden bent. Als je nee zegt, blijft diegene een tijdelijke avatar zien." },
+    { "key": "network.avatarRequest.someone", "value": "Iemand" },
     { "key": "network.legacyServer.title", "value": "Server Verouderd" },
     { "key": "network.legacyServer.body", "value": "Deze server draait een oudere versie van Basis (netwerkprotocol v{0}). Je bent verbonden in compatibiliteitsmodus, die de oudere, minder veilige aanmelding van de server gebruikt. Vraag de eigenaar van de server om deze bij te werken." },
     { "key": "network.passwordServer.title", "value": "Oudere Server" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "Niet geladen — er is niets gespawnd." },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "Verwijder dit item. Genetwerkte items worden voor iedereen verwijderd; items die zijn ingesteld om bij opstarten te laden, stoppen met laden." },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "Annuleert dit laden. Genetwerkte items worden voor iedereen verwijderd; lokale items stoppen met downloaden." },
+    { "key": "library.instantiated.predownload.downloading", "value": "Downloaden {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "Downloaden {0}%, {1} van {2} spelers klaar" },
+    { "key": "library.instantiated.predownload.waiting", "value": "Gedownload, wachten op {0} van {1} spelers" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "Download hier mislukt, wachten op {0} van {1} spelers" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "Voor iedereen annuleren." },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "Alleen een admin of de speler die dit heeft gestart kan het annuleren." },
     { "key": "library.shareable.avatar", "value": "Gedeelde Avatar" },
     { "key": "library.shareable.prop", "value": "Gedeelde Prop" },
     { "key": "library.shareable.world", "value": "Gedeelde Wereld" },
@@ -2955,6 +2967,14 @@
       "value": "Volgt het kaatslicht door een 3D-voxelkopie van de wereld om je heen, zodat ook licht van achter je, om hoeken en van verborgen dingen weerkaatst. De schermpass blijft erbovenop voor fijne details."
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "Kaatsmonsters hergebruiken (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "Alleen padtracering. Elke pixel traceert zijn eigen kaatsstraal en deelt wat hij vond met zijn buren en de volgende frames, in plaats van de gedeelde lichtcache te lezen. Hoeken, contactpunten en kleine objecten krijgen veel nauwkeuriger kaatslicht, tegen extra GPU-kosten. Oppervlakken met een lightmap behouden hun gebakken licht."
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "Wereldbereik"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "Sorteren op" },
     { "key": "library.sort.dateOldestToNewest", "value": "Oudste Eerst" },
     { "key": "library.sort.dateNewestToOldest", "value": "Nieuwste Eerst" },
+    { "key": "library.sort.builtInFirst", "value": "Ingebouwd Eerst" },
+    { "key": "library.sort.serverProvidedFirst", "value": "Van Server Eerst" },
     { "key": "library.filter.all", "value": "Alle" },
     { "key": "library.filterMode", "value": "Filter" },
     { "key": "library.filter.embedded", "value": "Ingebed" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "Sorteert items alfabetisch op naam." },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "Toont de oudste items eerst." },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "Toont de meest recent toegevoegde items eerst." },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "Toon eerst de items die met de app worden meegeleverd." },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "Toon eerst de items die de huidige server aanbiedt." },
     { "key": "library.filter.all.tooltip", "value": "Toont elk item." },
     { "key": "library.filter.embedded.tooltip", "value": "Toont alleen items gebundeld met Basis of met de wereld." },
     { "key": "library.filter.local.tooltip", "value": "Toont alleen items opgeslagen op deze machine." },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "Werelden, props en avatars die nu worden gedownload of geladen. Selecteer er een om de voortgang te volgen of hem te annuleren." },
     { "key": "notifications.downloads.empty", "value": "Er wordt nu niets gedownload." },
     { "key": "notifications.downloads.cancel", "value": "Download annuleren" },
+    { "key": "notifications.downloads.waitingOn", "value": "Wachten op {0}" },
+    { "key": "notifications.downloads.andMore", "value": "{0} en {1} anderen" },
+    { "key": "notifications.downloads.startedBy", "value": "Gestart door {0}" },
+    { "key": "notifications.downloads.readyCount", "value": "{0} van {1} spelers klaar" },
+    { "key": "notifications.downloads.failedFor", "value": "Mislukt voor {0}" },
+    { "key": "notifications.downloads.notResponding", "value": "Reageren niet: {0}" },
+    { "key": "notifications.downloads.server", "value": "Server" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "Speler {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "Voor iedereen annuleren" },
     { "key": "notifications.downloads.cancelling", "value": "Bezig met annuleren" },
     { "key": "notifications.downloads.waiting", "value": "Wacht op start" },
     { "key": "notifications.downloads.kind.world", "value": "Wereld" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "prop" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "wereld" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "Naamloze inhoud" },
-    { "key": "settings.cilboxPermissions.more", "value": "+{0} meer" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "Webpagina's openen in je browser" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "Basis afsluiten" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "De Basis-app besturen" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "Werelden en props kunnen spelers niet vragen om webpagina's in hun browser te openen. Links die spelers als bollen delen, worden niet beïnvloed. Admins zijn niet getroffen." },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "Delen van Lokale Avatars Vergrendelen" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "Spelers kunnen geen avatar uit een bestand op hun computer via deze server delen, en wat ze al delen stopt. Wie hem al geladen heeft, houdt hem. Admins worden niet beïnvloed. Grootte- en geheugenlimieten staan onder Netwerkbescherming." },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "Avatar-deelverzoeken vergrendelen" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "Voorkomt dat spelers zonder adminrechten iemand van wie ze de avatar niet konden downloaden vragen om die via de server te delen. De drager krijgt nooit de vraag. Admins worden niet beïnvloed." },
     { "key": "library.shareable.portal", "value": "Gedeeld portaal" },
     { "key": "content.share.type.portal", "value": "Portaal" },
     { "key": "content.share.portal.go", "value": "Ga" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "Elke speler die nu verbonden is wordt aan de toegangslijst toegevoegd en kan blijven meedoen zolang de server alleen de toegangslijst toelaat."
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "Controleer de licentie van deze avatar"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "Volgens de licentie van deze VRM-avatar mag alleen de maker, {0}, hem als avatar gebruiken. Zorg dat je hem mag dragen."
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "Volgens de licentie van deze VRM-avatar mogen alleen {0} en mensen met hun licentie hem als avatar gebruiken. Zorg dat je die toestemming hebt."
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "Deze VRM-avatar opslaan?"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "{0} naar je Basis-avataropslag kopiëren? Een opgeslagen kopie blijft in je bibliotheek, ook als het originele bestand wordt verplaatst of verwijderd. Kies Nee om hem vanaf de huidige plek te dragen."
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "de maker"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "Dragen"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "Verwijderen uit avatars"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "De licentie van deze VRM staat herdistributie van het bestand niet toe, dus het is niet via de server gedeeld."
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "Eenhandige modus"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "Zet bewegen, draaien, springen, het menu en de microfoon op één controller. De thumbstick naar voren en achteren beweegt je, naar links en rechts draait je. De primaire knop springt, de secundaire knop opent het menu en een klik op de thumbstick schakelt de microfoon. Vervangt de actietoewijzingen van de handen zolang de modus actief is."
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "Automatisch"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "Gaat vanzelf aan zolang er maar één controller verbonden is."
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "Uit"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "Altijd beide controllers gebruiken."
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "Linkerhand"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "Alles bedienen met de linkercontroller."
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "Rechterhand"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "Alles bedienen met de rechtercontroller."
     }
   ]
 }

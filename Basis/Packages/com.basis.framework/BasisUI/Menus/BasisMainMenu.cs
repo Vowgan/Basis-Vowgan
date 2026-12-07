@@ -54,6 +54,11 @@ namespace Basis.BasisUI
 
         public BasisMainMenu()
         {
+            if (!MenuObjectInstance)
+            {
+                BasisDebug.LogError("Main menu root failed to load, menu not built.");
+                return;
+            }
             HotbarMenu = BasisMenuPanel.CreateNew(BasisMenuPanel.PanelData.Toolbar(MenuTitle), MenuObjectInstance.PanelRoot);
             HotbarMenu.SetLayer(BasisMenuPanel.PanelLayer.MainMenu);
 
@@ -415,8 +420,13 @@ namespace Basis.BasisUI
             _tooltipTween = null;
         }
 
+        public static bool Enabled => Basis.Scripts.Common.BasisAppConfig.Feature(Basis.Scripts.Common.BasisAppConfig.MainMenu);
         public static void Open()
         {
+            if (!Enabled)
+            {
+                return;
+            }
             BasisUILoadingBar.SetHudSuppressed(true);
             BasisUIManagement.CloseAllMenus();
 
@@ -432,6 +442,13 @@ namespace Basis.BasisUI
             _hiddenToggleRequested = null;
 
             Instance = new BasisMainMenu();
+            if (!Instance.MenuObjectInstance)
+            {
+                Instance.Release();
+                Instance = null;
+                BasisMenuStateMemory.WasOpen = false;
+                return;
+            }
             BasisMenuPromptRestore.SetOwner(Instance.MenuObjectInstance);
             BasisCursorManagement.UnlockCursor(nameof(BasisMainMenu));
             SetMicrophoneIconHudVisible(false);
@@ -443,6 +460,10 @@ namespace Basis.BasisUI
         public static void OpenWithProvider(BasisMenuActionProvider<BasisMainMenu> provider)
         {
             Open();
+            if (!Instance)
+            {
+                return;
+            }
             // Landing on a named provider is deliberate navigation, not a prompt displacing a
             // page, so there is nothing to put back. Dropping the snapshot Open just took stops
             // the next in-menu confirmation from being restored onto the page we came from.
@@ -549,10 +570,10 @@ namespace Basis.BasisUI
             Instance = null;
             IsTemporarilyHidden = false;
             _hiddenToggleRequested = null;
+            BasisMenuStateMemory.WasOpen = false;
             BasisCursorManagement.LockCursor(nameof(BasisMainMenu));
             BasisUILoadingBar.SetHudSuppressed(false);
             SetMicrophoneIconHudVisible(true);
-            BasisMenuStateMemory.WasOpen = false;
             OpenStateChanged?.Invoke(false);
         }
 
@@ -568,6 +589,10 @@ namespace Basis.BasisUI
 
         public static BasisMenuPanel CreateActiveMenu(BasisMenuPanel.PanelData data, string style, BasisMenuActionProvider<BasisMainMenu> provider = null)
         {
+            if (!Instance || !Instance.MenuObjectInstance)
+            {
+                return null;
+            }
             if (Instance.Dialogue)
             {
                 Instance.Dialogue.ReleaseInstance();

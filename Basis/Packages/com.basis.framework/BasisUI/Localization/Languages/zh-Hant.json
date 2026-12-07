@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "SteamVR SDK 的變更將在重新啟動後生效。現在重新啟動嗎？" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "立即重新啟動" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "稍後" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "開啟眼動追蹤？" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} 支援眼動追蹤。" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis 透過最新的 SteamVR SDK 讀取眼動追蹤，但此選項目前已關閉。要開啟嗎？重新啟動後生效。如果之後控制器或雙手無法使用，請在設定的 SteamVR 區段關閉「使用最新的 SteamVR SDK」。" },
     { "key": "trackerLinking.ignoreHandTracking", "value": "忽略手部追蹤裝置" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "將手部追蹤軟體發布的追蹤器（HANDL、HANDR、VRLINKQ）排除在全身校準之外，讓它們無法被指定身體部位。若你真正的身體追蹤器剛好回報了這些名稱之一，請關閉此選項。" },
     { "key": "trackerLinking.continuousCalibration", "value": "連續校準" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "此伺服器不分享本機檔案中的虛擬形象。" },
     { "key": "network.avatarShare.failed.tooLarge", "value": "此虛擬形象超出了此伺服器允許分享的大小。" },
     { "key": "network.avatarShare.failed.generic", "value": "無法透過伺服器分享此虛擬形象。" },
+    { "key": "network.avatarRequest.title", "value": "分享你的虛擬形象？" },
+    { "key": "network.avatarRequest.body", "value": "{0} 無法下載你的虛擬形象。要透過此伺服器與對方分享嗎？對方只會收到其裝置需要的部分，且僅在你連線期間。若拒絕，對方會繼續看到佔位形象。" },
+    { "key": "network.avatarRequest.someone", "value": "某人" },
     { "key": "network.legacyServer.title", "value": "伺服器版本過舊" },
     { "key": "network.legacyServer.body", "value": "此伺服器執行的是較舊版本的 Basis（網路協定 v{0}）。你是以相容模式加入的，此模式使用其較舊且安全性較低的登入方式。請讓伺服器擁有者進行更新。" },
     { "key": "network.passwordServer.title", "value": "舊版伺服器" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "未能載入——沒有生成任何東西。" },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "移除此項目。已連網的項目會對所有人移除；設定為啟動時載入的項目則會停止載入。" },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "取消此次載入。連網物品會對所有人移除；本機物品會停止下載。" },
+    { "key": "library.instantiated.predownload.downloading", "value": "正在下載 {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "正在下載 {0}%，{2} 名玩家中 {1} 名已就緒" },
+    { "key": "library.instantiated.predownload.waiting", "value": "已下載，正在等待 {1} 名玩家中的 {0} 名" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "此處下載失敗，正在等待 {1} 名玩家中的 {0} 名" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "為所有人取消。" },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "只有管理員或發起者可以取消。" },
     { "key": "library.shareable.avatar", "value": "分享的虛擬化身" },
     { "key": "library.shareable.prop", "value": "分享的道具" },
     { "key": "library.shareable.world", "value": "分享的世界" },
@@ -2554,7 +2566,7 @@
     { "key": "settings.tab.chatui", "value": "聊天與介面" },
     { "key": "settings.tab.bodytracking", "value": "身體追蹤" },
     { "key": "settings.tab.nameplates", "value": "名牌" },
-    { "key": "settings.tab.myavatar", "value": "虛擬形象自訂" },
+    { "key": "settings.tab.myavatar", "value": "虛擬形象選項" },
     { "key": "settings.tab.downloadsurls", "value": "下載與 URL" },
     { "key": "settings.tab.admin", "value": "管理員" },
     { "key": "settings.tab.moderator", "value": "版主" },
@@ -2955,6 +2967,14 @@
       "value": "透過你周圍世界的三維體素副本追蹤反彈光，因此來自身後、轉角處以及被遮擋物體的光也能反彈。螢幕通道仍疊加在上方，負責細節。"
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "重用反彈取樣 (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "僅限路徑追蹤。每個像素追蹤自己的反彈光線，並將結果與相鄰像素和後續畫格共享，而不是讀取共享的光照快取。角落、接觸處和小物體會得到準確得多的反彈光，但會增加 GPU 負擔。帶光照貼圖的表面保留其烘焙光照。"
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "世界範圍"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "排序方式" },
     { "key": "library.sort.dateOldestToNewest", "value": "由舊到新" },
     { "key": "library.sort.dateNewestToOldest", "value": "由新到舊" },
+    { "key": "library.sort.builtInFirst", "value": "內建優先" },
+    { "key": "library.sort.serverProvidedFirst", "value": "伺服器提供優先" },
     { "key": "library.filter.all", "value": "全部" },
     { "key": "library.filterMode", "value": "篩選" },
     { "key": "library.filter.embedded", "value": "內建" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "依名稱字母順序排序項目。" },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "最舊的項目排在最前面。" },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "最新加入的項目排在最前面。" },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "先顯示應用程式內建的物品。" },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "先顯示目前伺服器提供的物品。" },
     { "key": "library.filter.all.tooltip", "value": "顯示所有項目。" },
     { "key": "library.filter.embedded.tooltip", "value": "只顯示隨 Basis 或世界內建的項目。" },
     { "key": "library.filter.local.tooltip", "value": "只顯示儲存在這台機器上的項目。" },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "正在下載或載入的世界、道具和虛擬形象。選擇一項以查看進度或取消。" },
     { "key": "notifications.downloads.empty", "value": "目前沒有正在下載的內容。" },
     { "key": "notifications.downloads.cancel", "value": "取消下載" },
+    { "key": "notifications.downloads.waitingOn", "value": "正在等待 {0}" },
+    { "key": "notifications.downloads.andMore", "value": "{0} 等另外 {1} 人" },
+    { "key": "notifications.downloads.startedBy", "value": "發起者：{0}" },
+    { "key": "notifications.downloads.readyCount", "value": "{1} 名玩家中 {0} 名已就緒" },
+    { "key": "notifications.downloads.failedFor", "value": "失敗：{0}" },
+    { "key": "notifications.downloads.notResponding", "value": "無回應：{0}" },
+    { "key": "notifications.downloads.server", "value": "伺服器" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "玩家 {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "為所有人取消" },
     { "key": "notifications.downloads.cancelling", "value": "正在取消" },
     { "key": "notifications.downloads.waiting", "value": "等待開始" },
     { "key": "notifications.downloads.kind.world", "value": "世界" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "道具" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "世界" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "未命名內容" },
-    { "key": "settings.cilboxPermissions.more", "value": "另有 {0} 項" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "在你的瀏覽器中開啟網頁" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "關閉 Basis" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "控制 Basis 應用程式" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "世界和道具無法請求玩家在瀏覽器中開啟網頁。玩家以光球形式分享的連結不受影響。管理員不受影響。" },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "鎖定本機虛擬形象分享" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "玩家無法透過此伺服器分享其電腦上檔案中的虛擬形象，正在分享的也會停止。已經載入的人仍會保留。管理員不受影響。大小和記憶體限制位於網路保護中。" },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "鎖定虛擬形象分享請求" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "阻止非管理員玩家請求無法下載其虛擬形象的玩家透過伺服器分享。穿戴者不會收到請求。管理員不受影響。" },
     { "key": "library.shareable.portal", "value": "共享傳送門" },
     { "key": "content.share.type.portal", "value": "傳送門" },
     { "key": "content.share.portal.go", "value": "前往" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "目前連線的所有玩家都會被加入允許清單,在伺服器僅限允許清單期間仍可繼續加入。"
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "請檢查此虛擬形象的授權"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "此 VRM 虛擬形象的授權規定只有作者 {0} 可以將其用作虛擬形象。請確認你有權使用它。"
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "此 VRM 虛擬形象的授權規定只有 {0} 及其授權的人可以將其用作虛擬形象。請確認你擁有該授權。"
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "儲存此 VRM 頭像？"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "將 {0} 複製到 Basis 頭像儲存空間？即使原始檔案被移動或刪除，儲存的副本仍會保留在你的資料庫中。選擇「否」則從原位置直接穿戴。"
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "作者"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "穿戴"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "從虛擬形象中移除"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "此 VRM 的授權不允許再散布該檔案，因此未透過伺服器分享。"
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "單手模式"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "將移動、轉向、跳躍、選單和麥克風都放到一個控制器上。搖桿前後為移動，左右為轉向。主按鈕跳躍，副按鈕開啟選單，按下搖桿切換麥克風。啟用期間會取代雙手的動作綁定。"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "自動"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "僅連接一個控制器時自動開啟。"
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "關閉"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "一律使用兩個控制器。"
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "左手"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "全部由左控制器操作。"
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "右手"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "全部由右控制器操作。"
     }
   ]
 }

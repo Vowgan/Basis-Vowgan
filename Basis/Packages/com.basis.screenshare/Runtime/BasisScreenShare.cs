@@ -22,6 +22,7 @@ public class BasisScreenShare : MonoBehaviour
     public string StatusError { get; private set; }
     public string SourceId { get; private set; }
     public string SourceName { get; private set; }
+    public bool PortalSource => source != null && source.IsPortal;
     public int Viewers { get; private set; }
     public int DirectViewers => sender != null ? sender.DirectViewers : 0;
     public int TotalViewers => Viewers + DirectViewers;
@@ -321,10 +322,10 @@ public class BasisScreenShare : MonoBehaviour
 
     public void RequestKeyframe() => sender?.RequestKeyframe();
 
-    public void OnDirectWatch(ushort viewer, bool watching)
+    public void OnDirectWatch(ushort viewer, bool watching, bool lanes)
     {
         if (sender == null) return;
-        bool changed = watching ? BasisScreenShareClient.HasDirectLink(viewer) && sender.AddDirectViewer(viewer) : sender.RemoveDirectViewer(viewer);
+        bool changed = watching ? BasisScreenShareClient.HasDirectLink(viewer) && sender.AddDirectViewer(viewer, lanes) : sender.RemoveDirectViewer(viewer);
         if (changed) Raise();
     }
 

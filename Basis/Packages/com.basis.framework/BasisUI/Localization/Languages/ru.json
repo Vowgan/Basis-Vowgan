@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "Смена SDK SteamVR применится после перезапуска. Перезапустить сейчас?" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "Перезапустить" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "Позже" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "Включить отслеживание глаз?" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} поддерживает отслеживание глаз." },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis получает его через новейший SteamVR SDK, который сейчас выключен. Включить? Изменение применится после перезапуска. Если после этого контроллеры или руки перестанут работать, выключите «Использовать новейший SteamVR SDK» в настройках, в разделе SteamVR." },
     { "key": "trackerLinking.ignoreHandTracking", "value": "Игнорировать устройства отслеживания рук" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "Исключить трекеры, публикуемые ПО отслеживания рук (HANDL, HANDR, VRLINKQ), из калибровки полного тела, чтобы им нельзя было назначить роль части тела. Отключите эту настройку, если один из ваших настоящих трекеров тела сообщает одно из этих имён." },
     { "key": "trackerLinking.continuousCalibration", "value": "Непрерывная калибровка" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "Этот сервер не раздаёт аватары из локальных файлов." },
     { "key": "network.avatarShare.failed.tooLarge", "value": "Этот аватар больше, чем позволяет раздавать этот сервер." },
     { "key": "network.avatarShare.failed.generic", "value": "Не удалось поделиться аватаром через сервер." },
+    { "key": "network.avatarRequest.title", "value": "Поделиться аватаром?" },
+    { "key": "network.avatarRequest.body", "value": "{0} не удалось загрузить ваш аватар. Поделиться им с этим игроком через сервер? Он получит только нужные его устройству части и только пока вы подключены. Если откажетесь, он продолжит видеть заглушку." },
+    { "key": "network.avatarRequest.someone", "value": "Кто-то" },
     { "key": "network.legacyServer.title", "value": "Сервер устарел" },
     { "key": "network.legacyServer.body", "value": "На этом сервере используется более старая версия Basis (сетевой протокол v{0}). Вы подключились в режиме совместимости, который использует его старый, менее безопасный способ входа. Попросите владельца сервера обновить его." },
     { "key": "network.passwordServer.title", "value": "Старый сервер" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "Не загружено — ничего не было создано." },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "Удалить этот объект. Сетевые объекты удаляются для всех; объекты, настроенные на загрузку при запуске, перестают загружаться." },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "Отменяет эту загрузку. Сетевые объекты удаляются у всех; локальные объекты прекращают загрузку." },
+    { "key": "library.instantiated.predownload.downloading", "value": "Загрузка {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "Загрузка {0}%, готово {1} из {2} игроков" },
+    { "key": "library.instantiated.predownload.waiting", "value": "Загружено, ожидание {0} из {1} игроков" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "Здесь загрузка не удалась, ожидание {0} из {1} игроков" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "Отменить для всех." },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "Отменить может только администратор или игрок, который это запустил." },
     { "key": "library.shareable.avatar", "value": "Общий аватар" },
     { "key": "library.shareable.prop", "value": "Общий проп" },
     { "key": "library.shareable.world", "value": "Общий мир" },
@@ -2955,6 +2967,14 @@
       "value": "Трассирует переотражение через трёхмерную воксельную копию мира вокруг вас, поэтому свет сзади, из-за углов и от скрытых предметов тоже отражается. Экранный проход остаётся поверх для мелких деталей."
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "Повторное использование отскоков (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "Только трассировка путей. Каждый пиксель трассирует собственный луч отскока и делится найденным с соседями и следующими кадрами вместо чтения общего кэша освещения. Углы, места касания и мелкие объекты получают гораздо более точный отражённый свет ценой дополнительной нагрузки на GPU. Поверхности с картой освещения сохраняют запечённый свет."
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "Охват мира"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "Сортировка" },
     { "key": "library.sort.dateOldestToNewest", "value": "Сначала старые" },
     { "key": "library.sort.dateNewestToOldest", "value": "Сначала новые" },
+    { "key": "library.sort.builtInFirst", "value": "Сначала встроенные" },
+    { "key": "library.sort.serverProvidedFirst", "value": "Сначала от сервера" },
     { "key": "library.filter.all", "value": "Все" },
     { "key": "library.filterMode", "value": "Фильтр" },
     { "key": "library.filter.embedded", "value": "Встроенные" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "Сортировать объекты по алфавиту по названию." },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "Показывать сначала самые старые объекты." },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "Показывать сначала недавно добавленные объекты." },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "Сначала показывать предметы, поставляемые с приложением." },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "Сначала показывать предметы, предоставленные текущим сервером." },
     { "key": "library.filter.all.tooltip", "value": "Показывать все объекты." },
     { "key": "library.filter.embedded.tooltip", "value": "Показывать только объекты, встроенные в Basis или в мир." },
     { "key": "library.filter.local.tooltip", "value": "Показывать только объекты, хранящиеся на этом компьютере." },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "Миры, пропы и аватары, которые сейчас скачиваются или загружаются. Выберите один, чтобы следить за прогрессом или отменить его." },
     { "key": "notifications.downloads.empty", "value": "Сейчас ничего не загружается." },
     { "key": "notifications.downloads.cancel", "value": "Отменить загрузку" },
+    { "key": "notifications.downloads.waitingOn", "value": "Ожидание: {0}" },
+    { "key": "notifications.downloads.andMore", "value": "{0} и ещё {1}" },
+    { "key": "notifications.downloads.startedBy", "value": "Запустил: {0}" },
+    { "key": "notifications.downloads.readyCount", "value": "Готово {0} из {1} игроков" },
+    { "key": "notifications.downloads.failedFor", "value": "Не удалось у: {0}" },
+    { "key": "notifications.downloads.notResponding", "value": "Не отвечают: {0}" },
+    { "key": "notifications.downloads.server", "value": "Сервер" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "Игрок {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "Отменить для всех" },
     { "key": "notifications.downloads.cancelling", "value": "Отменяется" },
     { "key": "notifications.downloads.waiting", "value": "Ожидает запуска" },
     { "key": "notifications.downloads.kind.world", "value": "Мир" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "проп" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "мир" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "Контент без названия" },
-    { "key": "settings.cilboxPermissions.more", "value": "и ещё {0}" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "Открывать веб-страницы в вашем браузере" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "Закрывать Basis" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "Управлять приложением Basis" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "Миры и пропы не могут просить игроков открыть веб-страницы в браузере. Ссылки, которыми игроки делятся в виде сфер, не затрагиваются. На админов не действует." },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "Запретить раздачу локальных аватаров" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "Игроки не могут раздавать через этот сервер аватар из файла на своём компьютере, а то, что уже раздаётся, прекращается. У тех, кто уже загрузил аватар, он останется. На администраторов не действует. Ограничения размера и памяти находятся в разделе «Защита сети»." },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "Запретить запросы на передачу аватара" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "Игроки без прав администратора не могут попросить того, чей аватар им не удалось скачать, поделиться им через сервер. Владельцу аватара запрос не приходит. На администраторов не влияет." },
     { "key": "library.shareable.portal", "value": "Общий портал" },
     { "key": "content.share.type.portal", "value": "Портал" },
     { "key": "content.share.portal.go", "value": "Перейти" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "Все игроки, подключённые прямо сейчас, будут добавлены в белый список и смогут заходить, пока сервер пускает только по белому списку."
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "Проверьте лицензию этого аватара"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "Лицензия этого VRM-аватара разрешает использовать его как аватар только автору, {0}. Убедитесь, что вам можно его носить."
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "Лицензия этого VRM-аватара разрешает использовать его как аватар только {0} и тем, кому выдана лицензия. Убедитесь, что у вас есть такое разрешение."
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "Сохранить этот VRM-аватар?"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "Скопировать {0} в хранилище аватаров Basis? Сохранённая копия останется в библиотеке, даже если исходный файл переместят или удалят. Выберите «Нет», чтобы надеть его из текущего места."
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "автор"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "Надеть"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "Удалить из аватаров"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "Лицензия этого VRM не разрешает распространять файл, поэтому он не был передан через сервер."
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "Режим одной руки"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "Переносит движение, поворот, прыжок, меню и микрофон на один контроллер. Стик вперёд и назад двигает вас, влево и вправо поворачивает. Основная кнопка отвечает за прыжок, дополнительная открывает меню, а нажатие на стик переключает микрофон. Пока режим активен, он заменяет назначения действий для рук."
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "Автоматически"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "Включается сам, пока подключён только один контроллер."
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "Выкл."
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "Всегда использовать оба контроллера."
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "Левая рука"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "Управлять всем с левого контроллера."
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "Правая рука"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "Управлять всем с правого контроллера."
     }
   ]
 }

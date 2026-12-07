@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "SteamVR SDK کی تبدیلی ری اسٹارٹ کے بعد لاگو ہوگی۔ ابھی ری اسٹارٹ کریں؟" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "ابھی ری اسٹارٹ کریں" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "بعد میں" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "آئی ٹریکنگ آن کریں؟" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} میں آئی ٹریکنگ موجود ہے۔" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis اسے تازہ ترین SteamVR SDK کے ذریعے پڑھتا ہے، جو ابھی بند ہے۔ آن کریں؟ یہ ری اسٹارٹ کے بعد لاگو ہوگا۔ اگر اس کے بعد کنٹرولرز یا ہاتھ کام کرنا چھوڑ دیں تو سیٹنگز میں SteamVR کے تحت تازہ ترین SteamVR SDK استعمال کریں بند کر دیں۔" },
     { "key": "trackerLinking.ignoreHandTracking", "value": "ہینڈ ٹریکنگ ڈیوائسز نظر انداز کریں" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "ہینڈ ٹریکنگ سافٹ ویئر کے شائع کردہ ٹریکرز (HANDL، HANDR، VRLINKQ) کو فل باڈی کیلیبریشن سے باہر رکھیں، تاکہ انہیں کوئی باڈی رول نہ دیا جا سکے۔ اگر آپ کا کوئی حقیقی باڈی ٹریکر ان میں سے کوئی نام رپورٹ کرتا ہے تو اسے بند کر دیں۔" },
     { "key": "trackerLinking.continuousCalibration", "value": "مسلسل کیلیبریشن" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "یہ سرور مقامی فائلوں کے اوتار شیئر نہیں کرتا۔" },
     { "key": "network.avatarShare.failed.tooLarge", "value": "یہ اوتار اس سے بڑا ہے جتنا یہ سرور شیئر کرتا ہے۔" },
     { "key": "network.avatarShare.failed.generic", "value": "سرور کے ذریعے یہ اوتار شیئر نہیں ہو سکا۔" },
+    { "key": "network.avatarRequest.title", "value": "اپنا اوتار شیئر کریں؟" },
+    { "key": "network.avatarRequest.body", "value": "{0} آپ کا اوتار ڈاؤن لوڈ نہیں کر سکا۔ اس سرور کے ذریعے ان کے ساتھ شیئر کریں؟ انہیں صرف وہی حصے ملیں گے جو ان کے آلے کو درکار ہیں، اور صرف تب تک جب تک آپ جڑے ہیں۔ انکار کرنے پر انہیں عارضی اوتار نظر آتا رہے گا۔" },
+    { "key": "network.avatarRequest.someone", "value": "کوئی" },
     { "key": "network.legacyServer.title", "value": "سرور پرانا ہے" },
     { "key": "network.legacyServer.body", "value": "یہ سرور Basis کا پرانا ورژن (نیٹ ورک پروٹوکول v{0}) چلا رہا ہے۔ آپ کمپیٹیبلٹی موڈ میں شامل ہوئے ہیں، جو اس کا پرانا اور کم محفوظ لاگ اِن استعمال کرتا ہے۔ سرور کے مالک سے اسے اپ ڈیٹ کرنے کو کہیں۔" },
     { "key": "network.passwordServer.title", "value": "پرانا سرور" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "لوڈ نہیں ہوا — کچھ بھی اسپان نہیں ہوا۔" },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "اس آئٹم کو ہٹائیں۔ نیٹ ورکڈ آئٹمز سب کے لیے ہٹا دیے جاتے ہیں؛ اسٹارٹ اپ پر لوڈ ہونے کے لیے سیٹ آئٹمز لوڈ ہونا بند کر دیتے ہیں۔" },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "اس لوڈنگ کو منسوخ کرتا ہے۔ نیٹ ورک شدہ آئٹمز سب کے لیے ہٹا دیے جاتے ہیں؛ مقامی آئٹمز ڈاؤن لوڈ ہونا بند کر دیتے ہیں۔" },
+    { "key": "library.instantiated.predownload.downloading", "value": "ڈاؤن لوڈ ہو رہا ہے {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "ڈاؤن لوڈ ہو رہا ہے {0}%، {2} میں سے {1} کھلاڑی تیار" },
+    { "key": "library.instantiated.predownload.waiting", "value": "ڈاؤن لوڈ ہو گیا، {1} میں سے {0} کھلاڑیوں کا انتظار" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "یہاں ڈاؤن لوڈ ناکام رہا، {1} میں سے {0} کھلاڑیوں کا انتظار" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "سب کے لیے منسوخ کریں۔" },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "اسے صرف ایڈمن یا اسے شروع کرنے والا کھلاڑی ہی منسوخ کر سکتا ہے۔" },
     { "key": "library.shareable.avatar", "value": "مشترکہ اوتار" },
     { "key": "library.shareable.prop", "value": "مشترکہ پراپ" },
     { "key": "library.shareable.world", "value": "مشترکہ دنیا" },
@@ -2955,6 +2967,14 @@
       "value": "آپ کے اردگرد کی دنیا کی 3D ووکسل نقل کے ذریعے باؤنس ٹریس کرتا ہے، تاکہ پیچھے سے، کونوں کے پار سے اور چھپی چیزوں سے آنے والی روشنی بھی باؤنس ہو۔ باریک تفصیل کے لیے اسکرین پاس اوپر رہتا ہے۔"
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "باؤنس نمونوں کا دوبارہ استعمال (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "صرف پاتھ ٹریسنگ۔ مشترکہ روشنی کیش پڑھنے کے بجائے ہر پکسل اپنی باؤنس کرن ٹریس کرتا ہے اور جو ملا اسے پڑوسی پکسلز اور اگلے فریمز کے ساتھ بانٹتا ہے۔ کونوں، رابطے کی جگہوں اور چھوٹی اشیاء کو کہیں زیادہ درست باؤنس روشنی ملتی ہے، اضافی GPU لاگت پر۔ لائٹ میپ والی سطحیں اپنی بیک کی ہوئی روشنی برقرار رکھتی ہیں۔"
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "ورلڈ رینج"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "ترتیب دیں" },
     { "key": "library.sort.dateOldestToNewest", "value": "پرانی ترین پہلے" },
     { "key": "library.sort.dateNewestToOldest", "value": "تازہ ترین پہلے" },
+    { "key": "library.sort.builtInFirst", "value": "بلٹ اِن پہلے" },
+    { "key": "library.sort.serverProvidedFirst", "value": "سرور کی جانب سے پہلے" },
     { "key": "library.filter.all", "value": "تمام" },
     { "key": "library.filterMode", "value": "فلٹر" },
     { "key": "library.filter.embedded", "value": "بنڈل شدہ" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "آئٹمز کو نام کے مطابق حروف تہجی سے ترتیب دیں۔" },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "پرانی ترین آئٹمز پہلے دکھائیں۔" },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "سب سے حال ہی میں شامل کی گئی آئٹمز پہلے دکھائیں۔" },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "ایپ کے ساتھ آنے والی اشیاء پہلے دکھائیں۔" },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "موجودہ سرور کی فراہم کردہ اشیاء پہلے دکھائیں۔" },
     { "key": "library.filter.all.tooltip", "value": "ہر آئٹم دکھائیں۔" },
     { "key": "library.filter.embedded.tooltip", "value": "صرف وہ آئٹمز دکھائیں جو Basis یا دنیا کے ساتھ بنڈل ہیں۔" },
     { "key": "library.filter.local.tooltip", "value": "صرف اس مشین پر محفوظ آئٹمز دکھائیں۔" },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "دنیائیں، پراپس اور اواتار جو ابھی ڈاؤن لوڈ یا لوڈ ہو رہے ہیں۔ پیش رفت دیکھنے یا منسوخ کرنے کے لیے ایک منتخب کریں۔" },
     { "key": "notifications.downloads.empty", "value": "ابھی کچھ بھی ڈاؤن لوڈ نہیں ہو رہا۔" },
     { "key": "notifications.downloads.cancel", "value": "ڈاؤن لوڈ منسوخ کریں" },
+    { "key": "notifications.downloads.waitingOn", "value": "{0} کا انتظار" },
+    { "key": "notifications.downloads.andMore", "value": "{0} اور {1} مزید" },
+    { "key": "notifications.downloads.startedBy", "value": "{0} نے شروع کیا" },
+    { "key": "notifications.downloads.readyCount", "value": "{1} میں سے {0} کھلاڑی تیار" },
+    { "key": "notifications.downloads.failedFor", "value": "{0} کے لیے ناکام" },
+    { "key": "notifications.downloads.notResponding", "value": "جواب نہیں دے رہے: {0}" },
+    { "key": "notifications.downloads.server", "value": "سرور" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "کھلاڑی {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "سب کے لیے منسوخ کریں" },
     { "key": "notifications.downloads.cancelling", "value": "منسوخ کیا جا رہا ہے" },
     { "key": "notifications.downloads.waiting", "value": "شروع ہونے کا انتظار" },
     { "key": "notifications.downloads.kind.world", "value": "دنیا" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "پراپ" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "دنیا" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "بے نام مواد" },
-    { "key": "settings.cilboxPermissions.more", "value": "+{0} مزید" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "آپ کے براؤزر میں ویب صفحات کھولنا" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "Basis بند کرنا" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "Basis ایپ کو کنٹرول کرنا" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "دنیائیں اور پراپس کھلاڑیوں سے ان کے براؤزر میں ویب صفحات کھولنے کو نہیں کہہ سکتے۔ کھلاڑی جو لنکس اورب کے طور پر شیئر کرتے ہیں وہ متاثر نہیں ہوتے۔ ایڈمنز متاثر نہیں ہوتے۔" },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "مقامی اوتار شیئرنگ لاک کریں" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "کھلاڑی اپنے کمپیوٹر کی فائل والا اوتار اس سرور کے ذریعے شیئر نہیں کر سکتے، اور جو پہلے سے شیئر ہو رہا ہے وہ رک جاتا ہے۔ جو اسے پہلے لوڈ کر چکے ہیں ان کے پاس رہتا ہے۔ ایڈمنز متاثر نہیں ہوتے۔ سائز اور میموری کی حدیں نیٹ ورک تحفظ میں ہیں۔" },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "اوتار شیئر کرنے کی درخواستیں لاک کریں" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "غیر ایڈمن کھلاڑیوں کو اس شخص سے سرور کے ذریعے اوتار شیئر کرنے کو کہنے سے روکتا ہے جس کا اوتار وہ ڈاؤن لوڈ نہیں کر سکے۔ پہننے والے سے کبھی نہیں پوچھا جاتا۔ ایڈمنز متاثر نہیں ہوتے۔" },
     { "key": "library.shareable.portal", "value": "مشترکہ پورٹل" },
     { "key": "content.share.type.portal", "value": "پورٹل" },
     { "key": "content.share.portal.go", "value": "جائیں" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "اس وقت جڑا ہر کھلاڑی اجازت کی فہرست میں شامل کر دیا جائے گا اور جب تک سرور صرف اجازت کی فہرست تک محدود ہے، وہ شامل ہوتا رہ سکے گا۔"
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "اس اوتار کا لائسنس چیک کریں"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "اس VRM اوتار کے لائسنس کے مطابق صرف اس کا مصنف، {0}، اسے اوتار کے طور پر استعمال کر سکتا ہے۔ یقینی بنائیں کہ آپ کو اسے پہننے کی اجازت ہے۔"
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "اس VRM اوتار کے لائسنس کے مطابق صرف {0} اور وہ لوگ جنہیں انہوں نے لائسنس دیا ہے، اسے اوتار کے طور پر استعمال کر سکتے ہیں۔ یقینی بنائیں کہ آپ کے پاس یہ اجازت ہے۔"
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "یہ VRM اوتار محفوظ کریں؟"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "کیا {0} کو اپنے Basis اوتار اسٹوریج میں کاپی کریں؟ اصل فائل منتقل یا حذف ہونے پر بھی محفوظ کاپی آپ کی لائبریری میں رہے گی۔ جہاں ہے وہیں سے پہننے کے لیے نہیں چنیں۔"
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "مصنف"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "پہنیں"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "اوتاروں سے ہٹائیں"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "اس VRM کا لائسنس فائل کو دوبارہ تقسیم کرنے کی اجازت نہیں دیتا، اس لیے اسے سرور کے ذریعے شیئر نہیں کیا گیا۔"
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "ایک ہاتھ موڈ"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "حرکت، مڑنا، چھلانگ، مینو اور مائیکروفون ایک ہی کنٹرولر پر رکھتا ہے۔ تھمب اسٹک آگے اور پیچھے کرنے سے آپ چلتے ہیں، بائیں اور دائیں کرنے سے مڑتے ہیں۔ پرائمری بٹن سے چھلانگ، سیکنڈری بٹن سے مینو کھلتا ہے اور تھمب اسٹک کلک مائیکروفون ٹوگل کرتا ہے۔ فعال رہنے تک یہ ہاتھوں کی ایکشن بائنڈنگز کی جگہ لیتا ہے۔"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "خودکار"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "جب تک صرف ایک کنٹرولر منسلک ہو، خود بخود آن ہو جاتا ہے۔"
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "بند"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "ہمیشہ دونوں کنٹرولر استعمال کریں۔"
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "بایاں ہاتھ"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "سب کچھ بائیں کنٹرولر سے چلائیں۔"
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "دایاں ہاتھ"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "سب کچھ دائیں کنٹرولر سے چلائیں۔"
     }
   ]
 }

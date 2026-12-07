@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "SteamVR SDK の変更は再起動後に適用されます。今すぐ再起動しますか？" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "今すぐ再起動" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "後で" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "アイトラッキングをオンにしますか？" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} はアイトラッキングに対応しています。" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis は最新の SteamVR SDK を通じてアイトラッキングを読み取りますが、現在オフになっています。オンにしますか？再起動後に適用されます。その後コントローラーや手が動かなくなった場合は、設定の SteamVR で「最新の SteamVR SDK を使用」をオフにしてください。" },
     { "key": "trackerLinking.ignoreHandTracking", "value": "ハンドトラッキングデバイスを無視" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "ハンドトラッキングソフトウェアが公開するトラッカー（HANDL、HANDR、VRLINKQ）を、フルボディキャリブレーションの対象から除外し、ボディロールを割り当てられないようにします。実際のボディトラッカーがこれらと同じ名前で認識される場合は、この設定をオフにしてください。" },
     { "key": "trackerLinking.continuousCalibration", "value": "連続キャリブレーション" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "このサーバーはローカルファイルのアバターを共有しません。" },
     { "key": "network.avatarShare.failed.tooLarge", "value": "このアバターはこのサーバーが共有できるサイズを超えています。" },
     { "key": "network.avatarShare.failed.generic", "value": "サーバー経由でアバターを共有できませんでした。" },
+    { "key": "network.avatarRequest.title", "value": "アバターを共有しますか？" },
+    { "key": "network.avatarRequest.body", "value": "{0} があなたのアバターをダウンロードできませんでした。このサーバー経由で共有しますか？相手はデバイスに必要な部分だけを、あなたが接続している間だけ受け取ります。拒否すると、相手には代わりのアバターが表示されたままになります。" },
+    { "key": "network.avatarRequest.someone", "value": "誰か" },
     { "key": "network.legacyServer.title", "value": "サーバーが古いバージョンです" },
     { "key": "network.legacyServer.body", "value": "このサーバーは古いバージョンの Basis（ネットワークプロトコル v{0}）で動作しています。互換モードで参加したため、古く安全性の低いログイン方式が使われています。サーバーの管理者に更新を依頼してください。" },
     { "key": "network.passwordServer.title", "value": "古いサーバー" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "読み込まれませんでした — 何もスポーンされていません。" },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "このアイテムを削除します。ネットワーク経由のアイテムは全員から削除され、起動時読み込みに設定されたアイテムは読み込まれなくなります。" },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "この読み込みをキャンセルします。ネットワーク上のアイテムは全員から削除され、ローカルのアイテムはダウンロードを停止します。" },
+    { "key": "library.instantiated.predownload.downloading", "value": "ダウンロード中 {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "ダウンロード中 {0}%、{2} 人中 {1} 人が準備完了" },
+    { "key": "library.instantiated.predownload.waiting", "value": "ダウンロード完了、{1} 人中 {0} 人を待っています" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "ここではダウンロードに失敗しました、{1} 人中 {0} 人を待っています" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "全員に対してキャンセルします。" },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "キャンセルできるのは管理者か、これを開始したプレイヤーだけです。" },
     { "key": "library.shareable.avatar", "value": "共有アバター" },
     { "key": "library.shareable.prop", "value": "共有プロップ" },
     { "key": "library.shareable.world", "value": "共有ワールド" },
@@ -2955,6 +2967,14 @@
       "value": "周囲のワールドの 3D ボクセルコピーを通してバウンスをトレースするため、背後や曲がり角の先、他の物に隠れた物からの光もバウンスします。細部はスクリーンパスが上に重ねて補います。"
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "バウンスサンプルの再利用 (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "パストレースのみ。共有ライティングキャッシュを読む代わりに、各ピクセルが自分のバウンスレイを飛ばし、その結果を近隣ピクセルや次のフレームと共有します。角、接地部分、小さな物体のバウンス光がはるかに正確になりますが、GPU負荷が増えます。ライトマップのある面はベイクされた光のままです。"
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "ワールド範囲"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "並べ替え" },
     { "key": "library.sort.dateOldestToNewest", "value": "古い順" },
     { "key": "library.sort.dateNewestToOldest", "value": "新しい順" },
+    { "key": "library.sort.builtInFirst", "value": "内蔵を優先" },
+    { "key": "library.sort.serverProvidedFirst", "value": "サーバー提供を優先" },
     { "key": "library.filter.all", "value": "すべて" },
     { "key": "library.filterMode", "value": "フィルター" },
     { "key": "library.filter.embedded", "value": "同梱" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "アイテムを名前のアルファベット順に並べ替えます。" },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "古いアイテムから順に表示します。" },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "最近追加されたアイテムから順に表示します。" },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "アプリに同梱のアイテムを先に表示します。" },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "現在のサーバーが提供するアイテムを先に表示します。" },
     { "key": "library.filter.all.tooltip", "value": "すべてのアイテムを表示します。" },
     { "key": "library.filter.embedded.tooltip", "value": "Basis またはワールドに同梱されているアイテムのみを表示します。" },
     { "key": "library.filter.local.tooltip", "value": "このマシンに保存されているアイテムのみを表示します。" },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "現在ダウンロードまたは読み込み中のワールド、プロップ、アバターです。選択すると進行状況を確認したりキャンセルしたりできます。" },
     { "key": "notifications.downloads.empty", "value": "現在ダウンロード中のものはありません。" },
     { "key": "notifications.downloads.cancel", "value": "ダウンロードをキャンセル" },
+    { "key": "notifications.downloads.waitingOn", "value": "{0} を待っています" },
+    { "key": "notifications.downloads.andMore", "value": "{0} ほか {1} 人" },
+    { "key": "notifications.downloads.startedBy", "value": "開始したプレイヤー: {0}" },
+    { "key": "notifications.downloads.readyCount", "value": "{1} 人中 {0} 人が準備完了" },
+    { "key": "notifications.downloads.failedFor", "value": "失敗: {0}" },
+    { "key": "notifications.downloads.notResponding", "value": "応答なし: {0}" },
+    { "key": "notifications.downloads.server", "value": "サーバー" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "プレイヤー {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "全員に対してキャンセル" },
     { "key": "notifications.downloads.cancelling", "value": "キャンセル中" },
     { "key": "notifications.downloads.waiting", "value": "開始待ち" },
     { "key": "notifications.downloads.kind.world", "value": "ワールド" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "プロップ" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "ワールド" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "名前のないコンテンツ" },
-    { "key": "settings.cilboxPermissions.more", "value": "他 {0} 件" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "ブラウザーでウェブページを開く" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "Basis を終了させる" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "Basis アプリを制御する" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "ワールドやプロップはプレイヤーにブラウザーでウェブページを開くよう求めることができません。プレイヤーがオーブとして共有したリンクには影響しません。管理者は影響を受けません。" },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "ローカルアバター共有をロック" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "プレイヤーは自分のコンピューター上のファイルのアバターをこのサーバー経由で共有できなくなり、すでに共有中のものも停止します。すでに読み込んだ人はそのまま使えます。管理者には影響しません。サイズとメモリの上限はネットワーク保護にあります。" },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "アバター共有リクエストをロック" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "管理者以外のプレイヤーが、ダウンロードできなかったアバターの着用者にサーバー経由での共有を依頼できないようにします。着用者には依頼が届きません。管理者には影響しません。" },
     { "key": "library.shareable.portal", "value": "共有ポータル" },
     { "key": "content.share.type.portal", "value": "ポータル" },
     { "key": "content.share.portal.go", "value": "移動" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "現在接続しているすべてのプレイヤーが許可リストに追加され、サーバーが許可リスト限定の間も参加し続けられます。"
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "このアバターのライセンスを確認してください"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "このVRMアバターのライセンスでは、アバターとして使用できるのは作者の{0}だけです。使用が許可されていることを確認してください。"
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "このVRMアバターのライセンスでは、アバターとして使用できるのは{0}と、そのライセンスを受けた人だけです。許可を得ていることを確認してください。"
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "このVRMアバターを保存しますか？"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "{0} をBasisのアバター保存先にコピーしますか？保存したコピーは、元のファイルが移動・削除されてもライブラリに残ります。「いいえ」を選ぶと、今の場所から着用します。"
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "作者"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "着用する"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "アバターから削除"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "このVRMのライセンスはファイルの再配布を許可していないため、サーバー経由で共有されませんでした。"
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "片手モード"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "移動、旋回、ジャンプ、メニュー、マイクを1つのコントローラーにまとめます。スティックの前後で移動し、左右で旋回します。プライマリボタンでジャンプ、セカンダリボタンでメニューを開き、スティックの押し込みでマイクを切り替えます。有効な間は、手のアクション割り当てより優先されます。"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "自動"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "コントローラーが1つだけ接続されている間、自動的に有効になります。"
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "オフ"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "常に両方のコントローラーを使用します。"
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "左手"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "すべてを左コントローラーで操作します。"
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "右手"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "すべてを右コントローラーで操作します。"
     }
   ]
 }

@@ -45,10 +45,11 @@ public struct BasisExternalRayMaterial
     public Vector4 baseColor, emission, baseST, emissionST;
     public int baseTexture, emissionTexture;
     public uint alphaMode;
-    public float cutoff, metallic;
+    public float cutoff;
+    public uint surface;
     public uint emission2;
     public uint flags;
-    public float emissionBase;
+    public uint alphaOp;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -74,7 +75,7 @@ public struct BasisExternalRayEmitter
 public static unsafe partial class BasisExternalRayTracer
 {
     private const string Dll = "BasisRayTracingBridge2";
-    public const int ProtocolVersion = 3;
+    public const int ProtocolVersion = 6;
     public const int MaxContexts = 6;
     public const int MaxInstances = 16384, MaxMaterials = 8192, MaxLights = 64, MaxCommands = 8192, MaxEmitters = 2048, MaxMeshes = 16384, MaxTextures = 4096, MaxDirty = 512;
     public const int UploadWidth = 2048, UploadHeight = 512, UploadTexels = UploadWidth * UploadHeight, Ring = 8;
@@ -82,9 +83,10 @@ public static unsafe partial class BasisExternalRayTracer
     public const uint OpTextureDefine = 8, OpTexturePixels = 9, OpTextureCommit = 10, OpTextureRelease = 11, OpMeshPositions = 12;
     public const uint SubmeshOpaque = 1, SubmeshAlphaTest = 2, SubmeshBlend = 4, MeshDynamic = 1, TextureHdr = 1;
     public const uint AlphaOpaque = 0, AlphaCutout = 1, AlphaBlend = 2;
-    public const uint MaterialDoubleSided = 1, MaterialUnlit = 2, MaterialAnimated = 4, MaterialEmitter = 8;
+    public const uint MaterialDoubleSided = 1, MaterialUnlit = 2, MaterialAnimated = 4, MaterialEmitter = 8, MaterialTileDiscard = 128;
+    public const int MaterialTileChannelShift = 5, MaterialAlphaChannelShift = 8;
     public const uint InstanceAvatar = 1, InstanceNoShadow = 2, InstanceDynamic = 8, MaskDynamic = 2;
-    public const uint FlagResetHistory = 1, FlagScreenReuse = 2, FlagShadows = 4, FlagDenoise = 8, FlagSameFrame = 16, FlagCacheReset = 64, FlagProbes = 128, FlagBakedHybrid = 256;
+    public const uint FlagResetHistory = 1, FlagScreenReuse = 2, FlagShadows = 4, FlagDenoise = 8, FlagSameFrame = 16, FlagCacheReset = 64, FlagProbes = 128, FlagBakedHybrid = 256, FlagRestirGI = 1024;
     public const int StatusStarting = 0, StatusReady = 1, StatusFailed = 2, StatusExited = 3;
     public const uint CapSer = 1, CapSerReorders = 2, CapOmm = 4;
     public const int ApiDirectX = 1, ApiVulkan = 2;
@@ -193,6 +195,13 @@ public static unsafe partial class BasisExternalRayTracer
     public static bool BackendSelectable => IsWindows;
     public static int RayCount = 2;
     public static int AvatarRayCount = 2;
+    /// <summary>
+    /// ReSTIR GI: replaces the world cache read at each pixel with one gather ray per pixel (in alternate 8x8
+    /// tiles) whose landing point is kept in a reservoir and reused over time and by neighbours. Contacts and
+    /// small occluders come out much closer to the reference, at the cost of the extra rays. Lightmapped
+    /// pixels in the baked mode keep their own path.
+    /// </summary>
+    public static bool RestirGI = false;
     public static bool PreferVulkan { get; private set; }
     public static int RequestedApi => IsWindows && !PreferVulkan ? ApiDirectX : ApiVulkan;
     public static int RunningApi => Started ? (int)BasisRT_Stat(7) : 0;
@@ -337,7 +346,7 @@ public static unsafe partial class BasisExternalRayTracer
         if (!File.Exists(exe)) { Fail($"the tracer executable is missing at {exe}"); return false; }
         try
         {
-            if (BasisRT_Layout(8) != ProtocolVersion) { Fail("the bridge plugin does not match this protocol version"); return false; }
+            if (BasisRT_Layout(8) != ProtocolVersion) { Fail("the loaded bridge plugin is from a different tracer build; restart Unity so the current BasisRayTracingBridge2 loads"); return false; }
             Environment.SetEnvironmentVariable("BASIS_RT_ADAPTER", RequestedAdapterLuid());
             bool inProcess = InProcess && !inProcessFailed && RequestedApi == ApiDirectX;
             int started;
@@ -536,6 +545,7 @@ public static unsafe partial class BasisExternalRayTracer
 
     public static Context Prepare(Camera camera, int width, int height, int views, bool sameFrame)
     {
+        if (width <= 0 || height <= 0 || (long)width * views * 2 > 16384 || height * 2 > 16384) { return null; }
         if (!EnsureStarted()) { return null; }
         if (Upload == null || !Upload.IsCreated())
         {

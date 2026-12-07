@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "La modifica dell'SDK SteamVR si applica dopo un riavvio. Riavviare ora?" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "Riavvia ora" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "Più tardi" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "Attivare il tracciamento oculare?" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} ha il tracciamento oculare." },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis lo legge tramite l'SDK SteamVR più recente, che al momento è disattivato. Attivarlo? Si applica dopo un riavvio. Se poi i controller o le mani smettono di funzionare, disattiva Usa l'SDK SteamVR più recente nelle Impostazioni, sezione SteamVR." },
     { "key": "trackerLinking.ignoreHandTracking", "value": "Ignora i dispositivi di hand tracking" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "Esclude dalla calibrazione full body i tracker pubblicati da software di hand tracking (HANDL, HANDR, VRLINKQ), così non possono ricevere un ruolo corporeo. Disattiva questa opzione se un tuo tracker corporeo reale segnala uno di questi nomi." },
     { "key": "trackerLinking.continuousCalibration", "value": "Calibrazione continua" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "Questo server non condivide avatar da file locali." },
     { "key": "network.avatarShare.failed.tooLarge", "value": "Questo avatar è più grande di quanto questo server condivida." },
     { "key": "network.avatarShare.failed.generic", "value": "La condivisione di questo avatar tramite il server non è riuscita." },
+    { "key": "network.avatarRequest.title", "value": "Condividere il tuo avatar?" },
+    { "key": "network.avatarRequest.body", "value": "{0} non è riuscito a scaricare il tuo avatar. Condividerlo con questa persona tramite questo server? Riceve solo le parti necessarie al suo dispositivo, e solo finché sei connesso. Se rifiuti, continuerà a vedere un segnaposto." },
+    { "key": "network.avatarRequest.someone", "value": "Qualcuno" },
     { "key": "network.legacyServer.title", "value": "Server non aggiornato" },
     { "key": "network.legacyServer.body", "value": "Questo server sta eseguendo una versione più vecchia di Basis (protocollo di rete v{0}). Ti sei unito in modalità compatibilità, che usa il suo accesso più vecchio e meno sicuro. Chiedi al proprietario del server di aggiornarlo." },
     { "key": "network.passwordServer.title", "value": "Server meno recente" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "Non caricato — non è stato generato nulla." },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "Rimuovi questo elemento. Gli elementi in rete vengono rimossi per tutti; gli elementi impostati per il caricamento all'avvio smettono di caricarsi." },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "Annulla questo caricamento. Gli oggetti in rete vengono rimossi per tutti; gli oggetti locali interrompono il download." },
+    { "key": "library.instantiated.predownload.downloading", "value": "Download {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "Download {0}%, {1} giocatori su {2} pronti" },
+    { "key": "library.instantiated.predownload.waiting", "value": "Scaricato, in attesa di {0} giocatori su {1}" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "Download non riuscito qui, in attesa di {0} giocatori su {1}" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "Annulla per tutti." },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "Solo un amministratore o il giocatore che l'ha avviato può annullarlo." },
     { "key": "library.shareable.avatar", "value": "Avatar condiviso" },
     { "key": "library.shareable.prop", "value": "Prop condiviso" },
     { "key": "library.shareable.world", "value": "Mondo condiviso" },
@@ -2955,6 +2967,14 @@
       "value": "Traccia il rimbalzo attraverso una copia in voxel 3D del mondo intorno a te, così anche la luce da dietro, dagli angoli e dagli oggetti nascosti rimbalza. Il passaggio a schermo resta sopra per i dettagli fini."
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "Riutilizza campioni di rimbalzo (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "Solo path tracing. Ogni pixel traccia il proprio raggio di rimbalzo e condivide ciò che trova con i vicini e i fotogrammi successivi, invece di leggere la cache di illuminazione condivisa. Angoli, punti di contatto e oggetti piccoli ricevono una luce di rimbalzo molto più precisa, con un costo GPU aggiuntivo. Le superfici con lightmap mantengono la luce precalcolata."
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "Portata del mondo"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "Ordina per" },
     { "key": "library.sort.dateOldestToNewest", "value": "Meno recenti" },
     { "key": "library.sort.dateNewestToOldest", "value": "Più recenti" },
+    { "key": "library.sort.builtInFirst", "value": "Integrati prima" },
+    { "key": "library.sort.serverProvidedFirst", "value": "Dal server prima" },
     { "key": "library.filter.all", "value": "Tutti" },
     { "key": "library.filterMode", "value": "Filtro" },
     { "key": "library.filter.embedded", "value": "Incorporati" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "Ordina gli elementi alfabeticamente per nome." },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "Mostra prima gli elementi più vecchi." },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "Mostra prima gli elementi aggiunti più di recente." },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "Mostra prima gli oggetti inclusi nell'app." },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "Mostra prima gli oggetti forniti dal server attuale." },
     { "key": "library.filter.all.tooltip", "value": "Mostra ogni elemento." },
     { "key": "library.filter.embedded.tooltip", "value": "Mostra solo gli elementi inclusi con Basis o con il mondo." },
     { "key": "library.filter.local.tooltip", "value": "Mostra solo gli elementi memorizzati su questa macchina." },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "Mondi, prop e avatar in fase di download o caricamento. Selezionane uno per seguirne l'avanzamento o annullarlo." },
     { "key": "notifications.downloads.empty", "value": "Nessun download in corso." },
     { "key": "notifications.downloads.cancel", "value": "Annulla download" },
+    { "key": "notifications.downloads.waitingOn", "value": "In attesa di {0}" },
+    { "key": "notifications.downloads.andMore", "value": "{0} e altri {1}" },
+    { "key": "notifications.downloads.startedBy", "value": "Avviato da {0}" },
+    { "key": "notifications.downloads.readyCount", "value": "{0} giocatori su {1} pronti" },
+    { "key": "notifications.downloads.failedFor", "value": "Non riuscito per {0}" },
+    { "key": "notifications.downloads.notResponding", "value": "Non rispondono: {0}" },
+    { "key": "notifications.downloads.server", "value": "Server" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "Giocatore {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "Annulla per tutti" },
     { "key": "notifications.downloads.cancelling", "value": "Annullamento" },
     { "key": "notifications.downloads.waiting", "value": "In attesa di avvio" },
     { "key": "notifications.downloads.kind.world", "value": "Mondo" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "prop" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "mondo" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "Contenuto senza nome" },
-    { "key": "settings.cilboxPermissions.more", "value": "+{0} altri" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "Aprire pagine web nel tuo browser" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "Chiudere Basis" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "Controllare l'app Basis" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "Mondi e prop non possono chiedere ai giocatori di aprire pagine web nel loro browser. I link che i giocatori condividono come sfere non sono interessati. Gli amministratori non sono interessati." },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "Blocca condivisione avatar locali" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "I giocatori non possono condividere tramite questo server un avatar da un file sul proprio computer, e ciò che stanno già condividendo si interrompe. Chi l'ha già caricato lo mantiene. Gli amministratori non sono interessati. I limiti di dimensione e memoria sono in Protezione di rete." },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "Blocca le richieste di condivisione avatar" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "Impedisce ai giocatori non amministratori di chiedere a qualcuno di cui non sono riusciti a scaricare l'avatar di condividerlo tramite il server. A chi lo indossa non viene mai chiesto. Gli amministratori non sono interessati." },
     { "key": "library.shareable.portal", "value": "Portale condiviso" },
     { "key": "content.share.type.portal", "value": "Portale" },
     { "key": "content.share.portal.go", "value": "Vai" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "Tutti i giocatori connessi in questo momento verranno aggiunti alla lista consentiti e potranno continuare a entrare finché il server accetta solo la lista consentiti."
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "Controlla la licenza di questo avatar"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "La licenza di questo avatar VRM dice che solo il suo autore, {0}, può usarlo come avatar. Assicurati di avere il permesso di indossarlo."
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "La licenza di questo avatar VRM dice che solo {0} e le persone a cui ha concesso una licenza possono usarlo come avatar. Assicurati di avere questo permesso."
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "Salvare questo avatar VRM?"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "Copiare {0} nell'archivio avatar di Basis? Una copia salvata resta nella tua libreria anche se il file originale viene spostato o eliminato. Scegli No per indossarlo dalla posizione attuale."
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "l'autore"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "Indossalo"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "Rimuovi dagli avatar"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "La licenza di questo VRM non consente di ridistribuire il file, quindi non è stato condiviso tramite il server."
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "Modalità a una mano"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "Mette movimento, rotazione, salto, menu e microfono su un solo controller. La levetta avanti e indietro ti muove, a sinistra e a destra ti fa girare. Il pulsante primario salta, il pulsante secondario apre il menu e un clic della levetta attiva o disattiva il microfono. Sostituisce le assegnazioni delle azioni delle mani finché è attiva."
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "Automatica"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "Si attiva da sola finché è collegato un solo controller."
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "Disattivata"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "Usa sempre entrambi i controller."
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "Mano sinistra"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "Controlla tutto dal controller sinistro."
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "Mano destra"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "Controlla tutto dal controller destro."
     }
   ]
 }

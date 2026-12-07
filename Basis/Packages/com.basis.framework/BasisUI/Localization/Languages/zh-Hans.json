@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "SteamVR SDK 的更改将在重启后生效。现在重启吗？" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "立即重启" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "稍后" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "开启眼动追踪？" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} 支持眼动追踪。" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis 通过最新的 SteamVR SDK 读取眼动追踪，但该选项目前已关闭。要开启吗？重启后生效。如果之后控制器或双手无法使用，请在设置的 SteamVR 部分关闭“使用最新的 SteamVR SDK”。" },
     { "key": "trackerLinking.ignoreHandTracking", "value": "忽略手部追踪设备" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "将手部追踪软件发布的追踪器（HANDL、HANDR、VRLINKQ）排除在全身校准之外，使其无法被分配身体角色。如果你有真实的身体追踪器恰好使用了这些名称，请关闭此选项。" },
     { "key": "trackerLinking.continuousCalibration", "value": "连续校准" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "此服务器不共享本地文件中的头像。" },
     { "key": "network.avatarShare.failed.tooLarge", "value": "此头像超出了此服务器允许共享的大小。" },
     { "key": "network.avatarShare.failed.generic", "value": "无法通过服务器共享此头像。" },
+    { "key": "network.avatarRequest.title", "value": "共享你的头像？" },
+    { "key": "network.avatarRequest.body", "value": "{0} 无法下载你的头像。要通过此服务器与其共享吗？对方只会收到其设备需要的部分，且仅在你连接期间。若拒绝，对方将继续看到占位头像。" },
+    { "key": "network.avatarRequest.someone", "value": "某人" },
     { "key": "network.legacyServer.title", "value": "服务器版本过旧" },
     { "key": "network.legacyServer.body", "value": "此服务器运行的是较旧版本的 Basis（网络协议 v{0}）。你是以兼容模式加入的，该模式使用其较旧且安全性较低的登录方式。请让服务器所有者进行更新。" },
     { "key": "network.passwordServer.title", "value": "旧版服务器" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "未能加载——未生成任何内容。" },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "移除此项目。联网项目会对所有人移除；设置为启动时加载的项目将停止加载。" },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "取消此次加载。联网物品会对所有人移除；本地物品会停止下载。" },
+    { "key": "library.instantiated.predownload.downloading", "value": "正在下载 {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "正在下载 {0}%，{2} 名玩家中 {1} 名已就绪" },
+    { "key": "library.instantiated.predownload.waiting", "value": "已下载，正在等待 {1} 名玩家中的 {0} 名" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "此处下载失败，正在等待 {1} 名玩家中的 {0} 名" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "为所有人取消。" },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "只有管理员或发起者可以取消。" },
     { "key": "library.shareable.avatar", "value": "共享虚拟形象" },
     { "key": "library.shareable.prop", "value": "共享道具" },
     { "key": "library.shareable.world", "value": "共享世界" },
@@ -2955,6 +2967,14 @@
       "value": "通过你周围世界的三维体素副本追踪反弹光，因此来自身后、拐角处以及被遮挡物体的光也能反弹。屏幕通道仍叠加在上方，负责细节。"
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "复用反弹采样 (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "仅限路径追踪。每个像素追踪自己的反弹光线，并将结果与相邻像素和后续帧共享，而不是读取共享的光照缓存。角落、接触处和小物体会得到准确得多的反弹光，但会增加 GPU 开销。带光照贴图的表面保留其烘焙光照。"
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "世界范围"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "排序方式" },
     { "key": "library.sort.dateOldestToNewest", "value": "最早优先" },
     { "key": "library.sort.dateNewestToOldest", "value": "最新优先" },
+    { "key": "library.sort.builtInFirst", "value": "内置优先" },
+    { "key": "library.sort.serverProvidedFirst", "value": "服务器提供优先" },
     { "key": "library.filter.all", "value": "全部" },
     { "key": "library.filterMode", "value": "筛选" },
     { "key": "library.filter.embedded", "value": "内置" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "按名称的字母顺序对项目排序。" },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "优先显示最早的项目。" },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "优先显示最新添加的项目。" },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "先显示应用自带的物品。" },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "先显示当前服务器提供的物品。" },
     { "key": "library.filter.all.tooltip", "value": "显示所有项目。" },
     { "key": "library.filter.embedded.tooltip", "value": "仅显示随 Basis 或世界内置的项目。" },
     { "key": "library.filter.local.tooltip", "value": "仅显示存储在本机上的项目。" },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "正在下载或加载的世界、道具和虚拟形象。选择一项以查看进度或取消。" },
     { "key": "notifications.downloads.empty", "value": "当前没有正在下载的内容。" },
     { "key": "notifications.downloads.cancel", "value": "取消下载" },
+    { "key": "notifications.downloads.waitingOn", "value": "正在等待 {0}" },
+    { "key": "notifications.downloads.andMore", "value": "{0} 等另外 {1} 人" },
+    { "key": "notifications.downloads.startedBy", "value": "发起者：{0}" },
+    { "key": "notifications.downloads.readyCount", "value": "{1} 名玩家中 {0} 名已就绪" },
+    { "key": "notifications.downloads.failedFor", "value": "失败：{0}" },
+    { "key": "notifications.downloads.notResponding", "value": "无响应：{0}" },
+    { "key": "notifications.downloads.server", "value": "服务器" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "玩家 {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "为所有人取消" },
     { "key": "notifications.downloads.cancelling", "value": "正在取消" },
     { "key": "notifications.downloads.waiting", "value": "等待开始" },
     { "key": "notifications.downloads.kind.world", "value": "世界" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "道具" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "世界" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "未命名内容" },
-    { "key": "settings.cilboxPermissions.more", "value": "另有 {0} 项" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "在你的浏览器中打开网页" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "关闭 Basis" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "控制 Basis 应用" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "世界和道具无法请求玩家在浏览器中打开网页。玩家以光球形式分享的链接不受影响。管理员不受影响。" },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "锁定本地头像共享" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "玩家无法通过此服务器共享其电脑上文件中的头像，正在共享的也会停止。已经加载的人仍会保留。管理员不受影响。大小和内存限制位于网络保护中。" },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "锁定头像共享请求" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "阻止非管理员玩家请求无法下载其头像的玩家通过服务器共享头像。佩戴者不会收到请求。管理员不受影响。" },
     { "key": "library.shareable.portal", "value": "共享传送门" },
     { "key": "content.share.type.portal", "value": "传送门" },
     { "key": "content.share.portal.go", "value": "前往" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "当前连接的所有玩家都会被添加到允许列表,在服务器仅限允许列表期间仍可继续加入。"
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "请检查此虚拟形象的许可"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "此 VRM 虚拟形象的许可规定只有作者 {0} 可以将其用作虚拟形象。请确认你有权使用它。"
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "此 VRM 虚拟形象的许可规定只有 {0} 及其授权的人可以将其用作虚拟形象。请确认你拥有该许可。"
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "保存此 VRM 头像？"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "将 {0} 复制到 Basis 头像存储中？即使原文件被移动或删除，保存的副本也会保留在你的资料库中。选择“否”则从原位置直接穿戴。"
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "作者"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "穿戴"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "从虚拟形象中移除"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "此 VRM 的许可不允许再分发该文件，因此未通过服务器共享。"
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "单手模式"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "将移动、转向、跳跃、菜单和麦克风都放到一个控制器上。摇杆前后为移动，左右为转向。主按钮跳跃，副按钮打开菜单，按下摇杆切换麦克风。启用期间会取代双手的动作绑定。"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "自动"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "仅连接一个控制器时自动开启。"
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "关闭"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "始终使用两个控制器。"
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "左手"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "全部由左控制器操作。"
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "右手"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "全部由右控制器操作。"
     }
   ]
 }

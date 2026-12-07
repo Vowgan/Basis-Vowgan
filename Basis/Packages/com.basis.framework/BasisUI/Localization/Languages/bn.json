@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "SteamVR SDK পরিবর্তন রিস্টার্টের পরে প্রয়োগ হবে। এখনই রিস্টার্ট করবেন?" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "এখনই রিস্টার্ট" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "পরে" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "আই ট্র্যাকিং চালু করবেন?" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0}-এ আই ট্র্যাকিং আছে।" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis নতুনতম SteamVR SDK-এর মাধ্যমে এটি পড়ে, যা এখন বন্ধ আছে। চালু করবেন? রিস্টার্টের পরে প্রয়োগ হবে। এরপর কন্ট্রোলার বা হাত কাজ করা বন্ধ করলে, Settings-এ SteamVR-এর অধীনে নতুনতম SteamVR SDK ব্যবহার করুন বন্ধ করুন।" },
     { "key": "trackerLinking.ignoreHandTracking", "value": "হ্যান্ড ট্র্যাকিং ডিভাইস উপেক্ষা করুন" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "হ্যান্ড-ট্র্যাকিং সফটওয়্যার (HANDL, HANDR, VRLINKQ) দ্বারা প্রকাশিত ট্র্যাকারগুলোকে ফুল-বডি ক্যালিব্রেশনের বাইরে রাখুন, যাতে তাদের কোনো বডি রোল দেওয়া না যায়। আপনার একটি আসল বডি ট্র্যাকার এই নামগুলোর একটি রিপোর্ট করলে এটি বন্ধ করুন।" },
     { "key": "trackerLinking.continuousCalibration", "value": "ক্রমাগত ক্যালিব্রেশন" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "এই সার্ভার লোকাল ফাইলের অবতার শেয়ার করে না।" },
     { "key": "network.avatarShare.failed.tooLarge", "value": "এই অবতারটি এই সার্ভারের শেয়ার সীমার চেয়ে বড়।" },
     { "key": "network.avatarShare.failed.generic", "value": "সার্ভারের মাধ্যমে এই অবতার শেয়ার করা যায়নি।" },
+    { "key": "network.avatarRequest.title", "value": "আপনার অবতার শেয়ার করবেন?" },
+    { "key": "network.avatarRequest.body", "value": "{0} আপনার অবতার ডাউনলোড করতে পারেনি। এই সার্ভারের মাধ্যমে তার সাথে শেয়ার করবেন? সে কেবল তার ডিভাইসের প্রয়োজনীয় অংশগুলো পাবে, এবং কেবল আপনি সংযুক্ত থাকা পর্যন্ত। না বললে সে একটি প্লেসহোল্ডার দেখতে থাকবে।" },
+    { "key": "network.avatarRequest.someone", "value": "কেউ একজন" },
     { "key": "network.legacyServer.title", "value": "সার্ভার পুরনো" },
     { "key": "network.legacyServer.body", "value": "এই সার্ভারটি Basis-এর একটি পুরনো ভার্সন (নেটওয়ার্ক প্রোটোকল v{0}) চালাচ্ছে। আপনি কম্প্যাটিবিলিটি মোডে যোগ দিয়েছেন, যা এর পুরনো এবং কম নিরাপদ লগইন ব্যবহার করে। সার্ভারের মালিককে আপডেট করতে বলুন।" },
     { "key": "network.passwordServer.title", "value": "পুরনো সার্ভার" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "লোড হয়নি — কিছুই স্পন হয়নি।" },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "এই আইটেমটি সরান। নেটওয়ার্কড আইটেমগুলো সবার জন্য সরানো হয়; স্টার্টআপে লোড হতে সেট করা আইটেমগুলো লোড হওয়া বন্ধ হয়ে যায়।" },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "এই লোডিং বাতিল করে। নেটওয়ার্কযুক্ত আইটেম সবার জন্য সরানো হয়; স্থানীয় আইটেম ডাউনলোড বন্ধ করে দেয়।" },
+    { "key": "library.instantiated.predownload.downloading", "value": "ডাউনলোড হচ্ছে {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "ডাউনলোড হচ্ছে {0}%, {2} জনের মধ্যে {1} জন খেলোয়াড় প্রস্তুত" },
+    { "key": "library.instantiated.predownload.waiting", "value": "ডাউনলোড হয়েছে, {1} জনের মধ্যে {0} জন খেলোয়াড়ের অপেক্ষায়" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "এখানে ডাউনলোড ব্যর্থ হয়েছে, {1} জনের মধ্যে {0} জন খেলোয়াড়ের অপেক্ষায়" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "সবার জন্য বাতিল করুন।" },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "শুধু একজন অ্যাডমিন বা যে খেলোয়াড় এটি শুরু করেছেন তিনিই বাতিল করতে পারেন।" },
     { "key": "library.shareable.avatar", "value": "শেয়ারকৃত অবতার" },
     { "key": "library.shareable.prop", "value": "শেয়ারকৃত প্রপ" },
     { "key": "library.shareable.world", "value": "শেয়ারকৃত জগৎ" },
@@ -2955,6 +2967,14 @@
       "value": "আপনার চারপাশের জগতের একটি 3D ভক্সেল কপির মধ্য দিয়ে বাউন্স ট্রেস করে, তাই পেছন থেকে, কোণের ওপাশ থেকে এবং আড়ালে থাকা জিনিস থেকে আসা আলোও বাউন্স হয়। সূক্ষ্ম বিবরণের জন্য স্ক্রিন পাস উপরে থাকে।"
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "বাউন্স নমুনা পুনঃব্যবহার (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "শুধুমাত্র পাথ ট্রেসিং। ভাগ করা আলোর ক্যাশ পড়ার বদলে প্রতিটি পিক্সেল নিজের বাউন্স রশ্মি ট্রেস করে এবং যা পায় তা প্রতিবেশী পিক্সেল ও পরের ফ্রেমগুলোর সাথে ভাগ করে। কোণ, স্পর্শস্থল ও ছোট বস্তু অনেক বেশি নির্ভুল বাউন্স আলো পায়, অতিরিক্ত GPU খরচে। লাইটম্যাপযুক্ত পৃষ্ঠ তাদের বেক করা আলো রাখে।"
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "ওয়ার্ল্ড রেঞ্জ"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "অনুসারে সাজান" },
     { "key": "library.sort.dateOldestToNewest", "value": "পুরনো প্রথমে" },
     { "key": "library.sort.dateNewestToOldest", "value": "নতুন প্রথমে" },
+    { "key": "library.sort.builtInFirst", "value": "বিল্ট-ইন প্রথমে" },
+    { "key": "library.sort.serverProvidedFirst", "value": "সার্ভার প্রদত্ত প্রথমে" },
     { "key": "library.filter.all", "value": "সব" },
     { "key": "library.filterMode", "value": "ফিল্টার" },
     { "key": "library.filter.embedded", "value": "এমবেডেড" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "আইটেমগুলো নাম অনুযায়ী বর্ণানুক্রমিকভাবে সাজান।" },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "সবচেয়ে পুরনো আইটেমগুলো প্রথমে দেখান।" },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "সবচেয়ে সম্প্রতি যোগ করা আইটেমগুলো প্রথমে দেখান।" },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "অ্যাপের সাথে আসা আইটেমগুলো প্রথমে দেখান।" },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "বর্তমান সার্ভারের দেওয়া আইটেমগুলো প্রথমে দেখান।" },
     { "key": "library.filter.all.tooltip", "value": "প্রতিটি আইটেম দেখান।" },
     { "key": "library.filter.embedded.tooltip", "value": "শুধু Basis বা জগতের সাথে বান্ডল করা আইটেম দেখান।" },
     { "key": "library.filter.local.tooltip", "value": "শুধু এই মেশিনে সংরক্ষিত আইটেম দেখান।" },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "এখন যেসব জগৎ, প্রপ ও অবতার ডাউনলোড বা লোড হচ্ছে। অগ্রগতি দেখতে বা বাতিল করতে একটি বেছে নিন।" },
     { "key": "notifications.downloads.empty", "value": "এখন কিছুই ডাউনলোড হচ্ছে না।" },
     { "key": "notifications.downloads.cancel", "value": "ডাউনলোড বাতিল করুন" },
+    { "key": "notifications.downloads.waitingOn", "value": "{0} এর অপেক্ষায়" },
+    { "key": "notifications.downloads.andMore", "value": "{0} এবং আরও {1} জন" },
+    { "key": "notifications.downloads.startedBy", "value": "{0} শুরু করেছেন" },
+    { "key": "notifications.downloads.readyCount", "value": "{1} জনের মধ্যে {0} জন খেলোয়াড় প্রস্তুত" },
+    { "key": "notifications.downloads.failedFor", "value": "{0} এর জন্য ব্যর্থ" },
+    { "key": "notifications.downloads.notResponding", "value": "সাড়া দিচ্ছেন না: {0}" },
+    { "key": "notifications.downloads.server", "value": "সার্ভার" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "খেলোয়াড় {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "সবার জন্য বাতিল করুন" },
     { "key": "notifications.downloads.cancelling", "value": "বাতিল করা হচ্ছে" },
     { "key": "notifications.downloads.waiting", "value": "শুরুর অপেক্ষায়" },
     { "key": "notifications.downloads.kind.world", "value": "জগৎ" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "প্রপ" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "জগৎ" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "নামহীন কনটেন্ট" },
-    { "key": "settings.cilboxPermissions.more", "value": "+{0}টি আরও" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "আপনার ব্রাউজারে ওয়েব পেজ খোলা" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "Basis বন্ধ করে দেওয়া" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "Basis অ্যাপ নিয়ন্ত্রণ করা" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "জগৎ ও প্রপগুলো খেলোয়াড়দের ব্রাউজারে ওয়েব পেজ খুলতে বলতে পারবে না। খেলোয়াড়রা অর্ব হিসেবে যে লিংক শেয়ার করেন তা প্রভাবিত হয় না। অ্যাডমিনরা প্রভাবিত হন না।" },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "লোকাল অবতার শেয়ারিং লক করুন" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "খেলোয়াড়রা নিজের কম্পিউটারের ফাইলের অবতার এই সার্ভারের মাধ্যমে শেয়ার করতে পারবে না, এবং যা ইতিমধ্যে শেয়ার হচ্ছে তা বন্ধ হয়ে যায়। যারা আগেই লোড করেছে তাদের কাছে থাকে। অ্যাডমিনরা প্রভাবিত হন না। আকার ও মেমরির সীমা নেটওয়ার্ক সুরক্ষায় আছে।" },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "অবতার শেয়ারের অনুরোধ লক করুন" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "অ্যাডমিন নন এমন খেলোয়াড়দের সেই ব্যক্তিকে সার্ভারের মাধ্যমে অবতার শেয়ার করতে বলা থেকে বিরত রাখে যার অবতার তারা ডাউনলোড করতে পারেননি। পরিধানকারীকে কখনো জিজ্ঞাসা করা হয় না। অ্যাডমিনদের উপর কোনো প্রভাব নেই।" },
     { "key": "library.shareable.portal", "value": "শেয়ার করা পোর্টাল" },
     { "key": "content.share.type.portal", "value": "পোর্টাল" },
     { "key": "content.share.portal.go", "value": "যাও" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "এই মুহূর্তে সংযুক্ত প্রত্যেক খেলোয়াড়কে অনুমতি তালিকায় যোগ করা হবে এবং সার্ভার শুধু অনুমতি তালিকায় সীমিত থাকাকালীন তারা যোগ দিতে পারবে।"
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "এই অবতারের লাইসেন্স যাচাই করুন"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "এই VRM অবতারের লাইসেন্স অনুযায়ী শুধু এর লেখক, {0}, এটিকে অবতার হিসেবে ব্যবহার করতে পারেন। নিশ্চিত করুন যে আপনার এটি পরার অনুমতি আছে।"
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "এই VRM অবতারের লাইসেন্স অনুযায়ী শুধু {0} এবং যাদের তিনি লাইসেন্স দিয়েছেন তারাই এটিকে অবতার হিসেবে ব্যবহার করতে পারেন। নিশ্চিত করুন যে আপনার সেই অনুমতি আছে।"
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "এই VRM অবতারটি সংরক্ষণ করবেন?"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "{0} কি আপনার Basis অবতার স্টোরেজে কপি করবেন? মূল ফাইলটি সরানো বা মুছে ফেলা হলেও সংরক্ষিত কপিটি আপনার লাইব্রেরিতে থাকবে। যেখানে আছে সেখান থেকেই পরতে না বেছে নিন।"
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "লেখক"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "পরুন"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "অবতার থেকে সরান"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "এই VRM-এর লাইসেন্স ফাইলটি পুনরায় বিতরণের অনুমতি দেয় না, তাই এটি সার্ভারের মাধ্যমে শেয়ার করা হয়নি।"
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "এক-হাত মোড"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "চলাফেরা, ঘোরা, লাফ, মেনু এবং মাইক্রোফোন একটি কন্ট্রোলারে নিয়ে আসে। থাম্বস্টিক সামনে ও পেছনে ঠেললে আপনি চলেন, বাঁয়ে ও ডানে ঠেললে ঘোরেন। প্রাইমারি বোতামে লাফ, সেকেন্ডারি বোতামে মেনু খোলে এবং থাম্বস্টিক ক্লিকে মাইক্রোফোন টগল হয়। সক্রিয় থাকাকালীন এটি হাতের অ্যাকশন বাইন্ডিংয়ের জায়গা নেয়।"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "স্বয়ংক্রিয়"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "শুধু একটি কন্ট্রোলার সংযুক্ত থাকলে নিজে থেকেই চালু হয়।"
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "বন্ধ"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "সবসময় দুটি কন্ট্রোলারই ব্যবহার করুন।"
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "বাম হাত"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "সবকিছু বাম কন্ট্রোলার থেকে চালান।"
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "ডান হাত"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "সবকিছু ডান কন্ট্রোলার থেকে চালান।"
     }
   ]
 }

@@ -51,6 +51,9 @@ namespace Basis.Scripts.Device_Management.Devices
         [SerializeField]
         public bool IsLinked;
 
+        [System.NonSerialized]
+        public bool PoseLost;
+
         /// <summary>
         /// True when this device's pose comes from camera/optical tracking (e.g. the MediaPipe
         /// webcam source) rather than a worn or handheld tracker. Camera-tracked devices don't
@@ -225,6 +228,12 @@ namespace Basis.Scripts.Device_Management.Devices
         /// Origin/rotation used for raycasts (computed per-frame).
         /// </summary>
         public BasisCalibratedCoords RaycastCoord;
+
+        /// <summary>
+        /// Pointing direction that matches the drawn pointer: the smoothed aim when pointer
+        /// smoothing is active for this device, otherwise <see cref="RaycastCoord"/> forward.
+        /// </summary>
+        public Vector3 PointerDirection => BasisPointRaycaster != null ? BasisPointRaycaster.PointerDirection : RaycastCoord.rotation * Vector3.forward;
 
         /// <summary>
         /// Data used to compute inverse offsets from bone after calibration.

@@ -16,6 +16,10 @@ namespace Basis.Scripts.Networking
         private sealed class PendingRequest
         {
             public uint RequestId;
+            public byte[] IdBytes;
+            public long Start;
+            public bool Direct;
+            public ushort Owner;
             public byte[] Buffer;
             public int Received;
             public long LastActivityMs;
@@ -27,6 +31,7 @@ namespace Basis.Scripts.Networking
             public string LocalUrl;
             public BasisHostedBeeLayout Layout;
             public byte[] Id;
+            public bool Broadcast;
         }
         private const int OwnerReadBlockBytes = 1024 * 1024, MaxQueuedPackets = 256;
         private const long RequestIdleTimeoutMs = 60000, OfferTimeoutMs = 15000;
@@ -35,11 +40,15 @@ namespace Basis.Scripts.Networking
         [NoAutoStaticsCleanup] private static readonly object hostedSync = new object();
         private static readonly List<HostedAvatar> hosted = new List<HostedAvatar>();
         private static int nextRequestId;
+        private static readonly ConcurrentDictionary<ushort, int> directServes = new ConcurrentDictionary<ushort, int>();
+        [ThreadStatic] private static NetDataWriter directWriter;
         [NoAutoStaticsCleanup] private static readonly Stopwatch clock = Stopwatch.StartNew();
         public static void Initialize()
         {
             BasisServerHostedBee.Fetcher = FetchAsync;
             BasisClientMessageRegistry.RegisterClientPlugin(BasisAvatarHostProtocol.MessageName, Handle);
+            BasisP2PManager.OnDirectPluginMessage -= HandleDirect;
+            BasisP2PManager.OnDirectPluginMessage += HandleDirect;
             BasisNetworkModeration.OnGlobalAvatarHostingLockedChanged -= OnHostingLockChanged;
             BasisNetworkModeration.OnGlobalAvatarHostingLockedChanged += OnHostingLockChanged;
         }
@@ -65,8 +74,8 @@ namespace Basis.Scripts.Networking
             {
                 foreach (HostedAvatar entry in hosted)
                 {
-                    if (entry.LocalUrl != localUrl) continue;
-                    hostedUrl = BasisServerHostedBee.BuildUrl(entry.Layout.Id);
+                    if (entry.LocalUrl != localUrl || !entry.Broadcast) continue;
+                    hostedUrl = BasisServerHostedBee.BuildUrl(entry.Layout.Id, entry.Layout.IsVrm);
                     return true;
                 }
             }
@@ -82,10 +91,24 @@ namespace Basis.Scripts.Networking
         public static async Task<(bool Shared, byte Reason, string Error)> ShareAsync(string localUrl, string password)
         {
             if (IsHosted(localUrl)) return (true, BasisAvatarHostProtocol.ReasonNone, null);
-            if (!SharingAllowed) return (false, BasisAvatarHostProtocol.ReasonDisabled, null);
             if (!BasisIOManagement.TryResolveLocalBeePath(localUrl, out string localPath)) return (false, BasisAvatarHostProtocol.ReasonNone, "The avatar file could not be found.");
-            (BasisHostedBeeLayout layout, string error) = await Task.Run(() => BasisHostedBeeLayout.BuildAsync(localPath, password));
-            if (layout == null || !BasisAvatarHostProtocol.TryHexToId(layout.Id, out byte[] id)) return (false, BasisAvatarHostProtocol.ReasonNone, error ?? "The avatar file could not be read.");
+            (bool shared, byte reason, string error, _) = await HostAsync(localUrl, localPath, password, true);
+            return (shared, reason, error);
+        }
+        public static async Task<(bool Shared, byte Reason, string Error, BasisHostedBeeLayout Layout)> HostAsync(string avatarUrl, string filePath, string password, bool broadcast)
+        {
+            lock (hostedSync)
+            {
+                foreach (HostedAvatar entry in hosted)
+                {
+                    if (entry.LocalUrl != avatarUrl) continue;
+                    entry.Broadcast |= broadcast;
+                    return (true, BasisAvatarHostProtocol.ReasonNone, null, entry.Layout);
+                }
+            }
+            if (!SharingAllowed) return (false, BasisAvatarHostProtocol.ReasonDisabled, null, null);
+            (BasisHostedBeeLayout layout, string error) = await Task.Run(() => BasisHostedBeeLayout.BuildAsync(filePath, password));
+            if (layout == null || !BasisAvatarHostProtocol.TryHexToId(layout.Id, out byte[] id)) return (false, BasisAvatarHostProtocol.ReasonNone, error ?? "The avatar file could not be read.", null);
             HostedAvatar oldest = null;
             lock (hostedSync)
             {
@@ -103,24 +126,50 @@ namespace Basis.Scripts.Networking
                 writer.Put(BasisAvatarHostProtocol.OpOffer);
                 BasisAvatarHostProtocol.WriteId(writer, id);
                 writer.Put(layout.VirtualLength);
+                writer.Put(BasisAvatarHostProtocol.FlagDirect);
             });
             if (!sent)
             {
                 offerReplies.TryRemove(layout.Id, out _);
-                return (false, BasisAvatarHostProtocol.ReasonDisabled, null);
+                return (false, BasisAvatarHostProtocol.ReasonDisabled, null, null);
             }
             Task finished = await Task.WhenAny(reply.Task, Task.Delay((int)OfferTimeoutMs));
             offerReplies.TryRemove(layout.Id, out _);
-            if (finished != reply.Task) return (false, BasisAvatarHostProtocol.ReasonBusy, "The server did not answer.");
+            if (finished != reply.Task) return (false, BasisAvatarHostProtocol.ReasonBusy, "The server did not answer.", null);
             byte reason = reply.Task.Result;
-            if (reason != BasisAvatarHostProtocol.ReasonNone) return (false, reason, null);
+            if (reason != BasisAvatarHostProtocol.ReasonNone) return (false, reason, null, null);
             lock (hostedSync)
             {
-                hosted.RemoveAll(entry => entry.LocalUrl == localUrl);
-                hosted.Add(new HostedAvatar { LocalUrl = localUrl, Layout = layout, Id = id });
+                hosted.RemoveAll(entry => entry.LocalUrl == avatarUrl);
+                hosted.Add(new HostedAvatar { LocalUrl = avatarUrl, Layout = layout, Id = id, Broadcast = broadcast });
             }
-            BasisDebug.Log($"Sharing local avatar through the server ({layout.SharedSectionCount} section(s) available, {layout.VirtualLength} bytes addressable).", BasisDebug.LogTag.Networking);
-            return (true, BasisAvatarHostProtocol.ReasonNone, null);
+            BasisDebug.Log($"Sharing avatar through the server ({layout.SharedSectionCount} section(s) available, {layout.VirtualLength} bytes addressable, {(broadcast ? "everyone" : "on request")}).", BasisDebug.LogTag.Networking);
+            return (true, BasisAvatarHostProtocol.ReasonNone, null, layout);
+        }
+        public static bool AskShare(ushort ownerPlayerId, string avatarUrl)
+        {
+            if (!ServerSupportsHosting || BasisNetworkModeration.AvatarShareRequestsBlockedLocally || BasisNetworkConnection.NetworkClient == null || BasisNetworkConnection.NetworkClient.ProtocolVersion < BasisNetworkVersion.ShareAskVersion || string.IsNullOrEmpty(avatarUrl) || avatarUrl.Length > BasisAvatarHostProtocol.MaxAskUrlChars) return false;
+            return BasisClientMessageRegistry.Send(BasisAvatarHostProtocol.MessageName, writer =>
+            {
+                writer.Put(BasisAvatarHostProtocol.OpAskShare);
+                writer.Put(ownerPlayerId);
+                writer.Put(avatarUrl);
+            });
+        }
+        public static void AnswerShare(ushort requesterPlayerId, string avatarUrl, BasisHostedBeeLayout layout)
+        {
+            byte[] id = null;
+            bool accepted = layout != null && BasisAvatarHostProtocol.TryHexToId(layout.Id, out id);
+            BasisClientMessageRegistry.Send(BasisAvatarHostProtocol.MessageName, writer =>
+            {
+                writer.Put(BasisAvatarHostProtocol.OpShareAnswer);
+                writer.Put(requesterPlayerId);
+                writer.Put(avatarUrl);
+                writer.Put(accepted);
+                if (!accepted) return;
+                BasisAvatarHostProtocol.WriteId(writer, id);
+                writer.Put(layout.IsVrm);
+            });
         }
         public static void Reset()
         {
@@ -137,6 +186,8 @@ namespace Basis.Scripts.Networking
             PendingRequest request = new PendingRequest
             {
                 RequestId = unchecked((uint)Interlocked.Increment(ref nextRequestId)),
+                IdBytes = idBytes,
+                Start = start,
                 Buffer = new byte[length],
                 LastActivityMs = clock.ElapsedMilliseconds,
                 Progress = progress,
@@ -145,20 +196,13 @@ namespace Basis.Scripts.Networking
             requests[request.RequestId] = request;
             try
             {
-                bool sent = BasisClientMessageRegistry.Send(BasisAvatarHostProtocol.MessageName, writer =>
-                {
-                    writer.Put(BasisAvatarHostProtocol.OpRequest);
-                    writer.Put(request.RequestId);
-                    BasisAvatarHostProtocol.WriteId(writer, idBytes);
-                    writer.Put(start);
-                    writer.Put(length);
-                });
-                if (!sent) return (null, "Not connected to a server that shares local avatars.");
+                if (!SendRelayRequest(request, BasisP2PManager.HasAnyConnectedSession())) return (null, "Not connected to a server that shares local avatars.");
                 while (true)
                 {
                     Task finished = await Task.WhenAny(request.Completion.Task, Task.Delay(1000));
                     if (finished == request.Completion.Task) return request.Completion.Task.Result;
                     if (cancellationToken.IsCancellationRequested) return (null, "Cancelled");
+                    if (request.Direct && !BasisP2PManager.TryGetP2PPeer(request.Owner, out _)) FallBackToRelay(request);
                     if (clock.ElapsedMilliseconds - Interlocked.Read(ref request.LastActivityMs) > RequestIdleTimeoutMs) return (null, "The server stopped sending this avatar.");
                 }
             }
@@ -166,6 +210,139 @@ namespace Basis.Scripts.Networking
             {
                 requests.TryRemove(request.RequestId, out _);
             }
+        }
+        private static bool SendRelayRequest(PendingRequest request, bool allowDirect)
+        {
+            return BasisClientMessageRegistry.Send(BasisAvatarHostProtocol.MessageName, writer =>
+            {
+                writer.Put(BasisAvatarHostProtocol.OpRequest);
+                writer.Put(request.RequestId);
+                BasisAvatarHostProtocol.WriteId(writer, request.IdBytes);
+                writer.Put(request.Start);
+                writer.Put(request.Buffer.Length);
+                if (allowDirect) writer.Put(BasisAvatarHostProtocol.FlagDirect);
+            });
+        }
+        private static void FallBackToRelay(PendingRequest request)
+        {
+            lock (request)
+            {
+                if (!request.Direct) return;
+                request.Direct = false;
+                request.Received = 0;
+            }
+            if (!SendRelayRequest(request, false)) request.Completion.TrySetResult((null, "Not connected to a server that shares local avatars."));
+        }
+        private static void UseDirect(uint requestId, ushort owner)
+        {
+            if (!requests.TryGetValue(requestId, out PendingRequest request)) return;
+            lock (request)
+            {
+                request.Direct = true;
+                request.Owner = owner;
+                request.Received = 0;
+            }
+            bool sent = SendDirect(owner, writer =>
+            {
+                writer.Put(BasisAvatarHostProtocol.OpDirectRequest);
+                writer.Put(requestId);
+                BasisAvatarHostProtocol.WriteId(writer, request.IdBytes);
+                writer.Put(request.Start);
+                writer.Put(request.Buffer.Length);
+            });
+            if (!sent) FallBackToRelay(request);
+        }
+        private static bool SendDirect(ushort player, Action<NetDataWriter> write)
+        {
+            if (!BasisClientMessageRegistry.TryGetPluginId(BasisAvatarHostProtocol.MessageName, out ushort pluginId)) return false;
+            NetDataWriter writer = directWriter ??= new NetDataWriter(true, BasisAvatarHostProtocol.ChunkBytes + 32);
+            writer.Reset();
+            writer.Put(pluginId);
+            write(writer);
+            return BasisP2PManager.SendDirectTo(player, writer, BasisNetworkCommons.PluginSequencedChannel, DeliveryMethod.ReliableOrdered);
+        }
+        private static int DirectBacklog(ushort player)
+        {
+            if (!BasisP2PManager.TryGetP2PPeer(player, out NetPeer peer)) return -1;
+            return peer.GetPacketsCountInQueue(BasisNetworkCommons.PluginSequencedChannel, DeliveryMethod.ReliableOrdered);
+        }
+        private static void AcceptChunk(PendingRequest request, NetPacketReader reader, int offset, int count, bool direct, ushort sender)
+        {
+            bool damaged = false, complete;
+            lock (request)
+            {
+                if (request.Direct != direct || (direct && request.Owner != sender)) return;
+                if (count <= 0 || count > reader.AvailableBytes || offset != request.Received || count > request.Buffer.Length - request.Received) damaged = true;
+                else
+                {
+                    reader.GetBytes(request.Buffer, offset, count);
+                    request.Received += count;
+                }
+                complete = request.Received == request.Buffer.Length;
+            }
+            if (damaged)
+            {
+                if (direct) FallBackToRelay(request);
+                else request.Completion.TrySetResult((null, "The server sent a damaged piece of this avatar."));
+                return;
+            }
+            Interlocked.Exchange(ref request.LastActivityMs, clock.ElapsedMilliseconds);
+            request.Progress?.Invoke(request.Received * 100f / request.Buffer.Length);
+            if (complete) request.Completion.TrySetResult((request.Buffer, null));
+        }
+        private static void HandleDirect(ushort sender, NetPacketReader reader, DeliveryMethod deliveryMethod)
+        {
+            if (!BasisClientMessageRegistry.TryGetPluginId(BasisAvatarHostProtocol.MessageName, out ushort pluginId)) return;
+            int start = reader.Position;
+            if (!reader.TryGetUShort(out ushort id) || id != pluginId || !reader.TryGetByte(out byte op))
+            {
+                reader.SetPosition(start);
+                return;
+            }
+            switch (op)
+            {
+                case BasisAvatarHostProtocol.OpDirectRequest:
+                    {
+                        if (!reader.TryGetUInt(out uint requestId) || !BasisAvatarHostProtocol.TryReadId(reader, out byte[] idBytes) || !reader.TryGetLong(out long rangeStart) || !reader.TryGetInt(out int length)) return;
+                        if (directServes.AddOrUpdate(sender, 1, (_, count) => count + 1) > BasisAvatarHostProtocol.MaxDirectServesPerRequester)
+                        {
+                            ReleaseDirectServe(sender);
+                            SendDirectFailed(sender, requestId);
+                            return;
+                        }
+                        string hex = BasisAvatarHostProtocol.IdToHex(idBytes);
+                        _ = Task.Run(async () =>
+                        {
+                            try { await ServeAsync(requestId, hex, rangeStart, length, sender).ConfigureAwait(false); }
+                            finally { ReleaseDirectServe(sender); }
+                        });
+                        break;
+                    }
+                case BasisAvatarHostProtocol.OpDirectChunk:
+                    {
+                        if (!reader.TryGetUInt(out uint requestId) || !reader.TryGetInt(out int offset) || !reader.TryGetInt(out int count)) return;
+                        if (requests.TryGetValue(requestId, out PendingRequest request)) AcceptChunk(request, reader, offset, count, true, sender);
+                        break;
+                    }
+                case BasisAvatarHostProtocol.OpDirectFailed:
+                    {
+                        if (!reader.TryGetUInt(out uint requestId)) return;
+                        if (requests.TryGetValue(requestId, out PendingRequest request) && request.Direct && request.Owner == sender) FallBackToRelay(request);
+                        break;
+                    }
+            }
+        }
+        private static void ReleaseDirectServe(ushort requester)
+        {
+            if (directServes.AddOrUpdate(requester, 0, (_, count) => count - 1) <= 0) directServes.TryRemove(requester, out _);
+        }
+        private static void SendDirectFailed(ushort requester, uint requestId)
+        {
+            SendDirect(requester, writer =>
+            {
+                writer.Put(BasisAvatarHostProtocol.OpDirectFailed);
+                writer.Put(requestId);
+            });
         }
         private static void Handle(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod deliveryMethod)
         {
@@ -184,30 +361,41 @@ namespace Basis.Scripts.Networking
                     case BasisAvatarHostProtocol.OpChunk:
                         {
                             if (!reader.TryGetUInt(out uint requestId) || !reader.TryGetInt(out int offset) || !reader.TryGetInt(out int count)) return;
-                            if (!requests.TryGetValue(requestId, out PendingRequest request)) return;
-                            if (count <= 0 || count > reader.AvailableBytes || offset != request.Received || count > request.Buffer.Length - request.Received)
-                            {
-                                request.Completion.TrySetResult((null, "The server sent a damaged piece of this avatar."));
-                                return;
-                            }
-                            reader.GetBytes(request.Buffer, offset, count);
-                            request.Received += count;
-                            Interlocked.Exchange(ref request.LastActivityMs, clock.ElapsedMilliseconds);
-                            request.Progress?.Invoke(request.Received * 100f / request.Buffer.Length);
-                            if (request.Received == request.Buffer.Length) request.Completion.TrySetResult((request.Buffer, null));
+                            if (requests.TryGetValue(requestId, out PendingRequest request)) AcceptChunk(request, reader, offset, count, false, 0);
+                            break;
+                        }
+                    case BasisAvatarHostProtocol.OpUseDirect:
+                        {
+                            if (reader.TryGetUInt(out uint requestId) && reader.TryGetUShort(out ushort owner)) UseDirect(requestId, owner);
                             break;
                         }
                     case BasisAvatarHostProtocol.OpFailed:
                         {
                             if (!reader.TryGetUInt(out uint requestId) || !reader.TryGetByte(out byte reason)) return;
-                            if (requests.TryGetValue(requestId, out PendingRequest request)) request.Completion.TrySetResult((null, DescribeFailure(reason)));
+                            if (requests.TryGetValue(requestId, out PendingRequest request) && !request.Direct) request.Completion.TrySetResult((null, DescribeFailure(reason)));
+                            break;
+                        }
+                    case BasisAvatarHostProtocol.OpShareAsked:
+                        {
+                            if (!reader.TryGetUShort(out ushort requester) || !reader.TryGetString(out string url) || string.IsNullOrEmpty(url)) return;
+                            BasisDeviceManagement.EnqueueOnMainThread(() => Basis.Scripts.Avatar.BasisAvatarShareRequests.OnAsked(requester, url));
+                            break;
+                        }
+                    case BasisAvatarHostProtocol.OpShareAnswered:
+                        {
+                            if (!reader.TryGetUShort(out ushort owner) || !reader.TryGetString(out string url) || !reader.TryGetBool(out bool accepted)) return;
+                            byte[] id = null;
+                            bool vrm = false;
+                            if (accepted && (!BasisAvatarHostProtocol.TryReadId(reader, out id) || !reader.TryGetBool(out vrm))) return;
+                            string hostedUrl = accepted ? BasisServerHostedBee.BuildUrl(BasisAvatarHostProtocol.IdToHex(id), vrm) : null;
+                            BasisDeviceManagement.EnqueueOnMainThread(() => Basis.Scripts.Avatar.BasisAvatarShareRequests.OnAnswered(owner, url, hostedUrl));
                             break;
                         }
                     case BasisAvatarHostProtocol.OpFetch:
                         {
                             if (!reader.TryGetUInt(out uint fetchId) || !BasisAvatarHostProtocol.TryReadId(reader, out byte[] id) || !reader.TryGetLong(out long start) || !reader.TryGetInt(out int length)) return;
                             string hex = BasisAvatarHostProtocol.IdToHex(id);
-                            _ = Task.Run(() => ServeFetchAsync(fetchId, hex, start, length));
+                            _ = Task.Run(() => ServeAsync(fetchId, hex, start, length, -1));
                             break;
                         }
                 }
@@ -217,8 +405,10 @@ namespace Basis.Scripts.Networking
                 reader.Recycle();
             }
         }
-        private static async Task ServeFetchAsync(uint fetchId, string id, long start, int length)
+        private static async Task ServeAsync(uint fetchId, string id, long start, int length, int directTo)
         {
+            bool direct = directTo >= 0;
+            ushort requester = (ushort)Math.Max(0, directTo);
             BasisHostedBeeLayout layout = null;
             lock (hostedSync)
             {
@@ -229,7 +419,8 @@ namespace Basis.Scripts.Networking
             }
             if (layout == null || length <= 0 || start < 0 || start > layout.VirtualLength - length)
             {
-                SendOwnerFailed(fetchId);
+                if (direct) SendDirectFailed(requester, fetchId);
+                else SendOwnerFailed(fetchId);
                 return;
             }
             byte[] block = System.Buffers.ArrayPool<byte>.Shared.Rent(Math.Min(OwnerReadBlockBytes, length));
@@ -242,11 +433,20 @@ namespace Basis.Scripts.Networking
                     if (error != null)
                     {
                         BasisDebug.LogWarning($"Could not serve shared avatar piece: {error}", BasisDebug.LogTag.Networking);
-                        SendOwnerFailed(fetchId);
+                        if (direct) SendDirectFailed(requester, fetchId);
+                        else SendOwnerFailed(fetchId);
                         return;
                     }
                     for (int chunkOffset = 0; chunkOffset < blockLength; chunkOffset += BasisAvatarHostProtocol.ChunkBytes)
                     {
+                        OwnerChunk chunk = new OwnerChunk { FetchId = fetchId, WireOffset = blockOffset + chunkOffset, Block = block, From = chunkOffset, Count = Math.Min(BasisAvatarHostProtocol.ChunkBytes, blockLength - chunkOffset) };
+                        if (direct)
+                        {
+                            int backlog;
+                            while ((backlog = DirectBacklog(requester)) > MaxQueuedPackets) await Task.Delay(5).ConfigureAwait(false);
+                            if (backlog < 0 || !SendDirect(requester, writer => WriteDirectChunk(writer, chunk))) return;
+                            continue;
+                        }
                         NetPeer peer = BasisNetworkConnection.LocalPlayerPeer;
                         if (peer == null) return;
                         while (peer.GetPacketsCountInQueue(BasisNetworkCommons.PluginReliableChannel, DeliveryMethod.ReliableOrdered) > MaxQueuedPackets)
@@ -254,7 +454,6 @@ namespace Basis.Scripts.Networking
                             await Task.Delay(5).ConfigureAwait(false);
                             if (BasisNetworkConnection.LocalPlayerPeer != peer) return;
                         }
-                        OwnerChunk chunk = new OwnerChunk { FetchId = fetchId, WireOffset = blockOffset + chunkOffset, Block = block, From = chunkOffset, Count = Math.Min(BasisAvatarHostProtocol.ChunkBytes, blockLength - chunkOffset) };
                         if (!BasisClientMessageRegistry.Send(BasisAvatarHostProtocol.MessageName, chunk, WriteOwnerChunk)) return;
                     }
                 }
@@ -262,7 +461,8 @@ namespace Basis.Scripts.Networking
             catch (Exception ex)
             {
                 BasisDebug.LogWarning($"Serving a shared avatar piece failed: {ex.Message}", BasisDebug.LogTag.Networking);
-                SendOwnerFailed(fetchId);
+                if (direct) SendDirectFailed(requester, fetchId);
+                else SendOwnerFailed(fetchId);
             }
             finally
             {
@@ -283,6 +483,14 @@ namespace Basis.Scripts.Networking
             writer.Put(chunk.Count);
             writer.Put(chunk.Block, chunk.From, chunk.Count);
         };
+        private static void WriteDirectChunk(NetDataWriter writer, OwnerChunk chunk)
+        {
+            writer.Put(BasisAvatarHostProtocol.OpDirectChunk);
+            writer.Put(chunk.FetchId);
+            writer.Put(chunk.WireOffset);
+            writer.Put(chunk.Count);
+            writer.Put(chunk.Block, chunk.From, chunk.Count);
+        }
         private static void SendOwnerFailed(uint fetchId)
         {
             BasisClientMessageRegistry.Send(BasisAvatarHostProtocol.MessageName, writer =>

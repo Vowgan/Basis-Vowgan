@@ -6,8 +6,7 @@ use crate::{Fallible, os};
 use ash::vk;
 use basis_rt_protocol::*;
 
-const TRACE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/trace.spv"));
-const COMPUTE: [(&str, &[u8]); 12] = [
+const COMPUTE: [(&str, &[u8]); 23] = [
     ("CopyVertices", include_bytes!(concat!(env!("OUT_DIR"), "/CopyVertices.spv"))),
     ("CopyIndices", include_bytes!(concat!(env!("OUT_DIR"), "/CopyIndices.spv"))),
     ("CopyPositions", include_bytes!(concat!(env!("OUT_DIR"), "/CopyPositions.spv"))),
@@ -20,6 +19,17 @@ const COMPUTE: [(&str, &[u8]); 12] = [
     ("SubmeshBounds", include_bytes!(concat!(env!("OUT_DIR"), "/SubmeshBounds.spv"))),
     ("SubmeshBoundsClear", include_bytes!(concat!(env!("OUT_DIR"), "/SubmeshBoundsClear.spv"))),
     ("CacheMaintain", include_bytes!(concat!(env!("OUT_DIR"), "/CacheMaintain.spv"))),
+    ("EmitterWeights", include_bytes!(concat!(env!("OUT_DIR"), "/EmitterWeights.spv"))),
+    ("EmitterPrefix", include_bytes!(concat!(env!("OUT_DIR"), "/EmitterPrefix.spv"))),
+    ("EmitterCuts", include_bytes!(concat!(env!("OUT_DIR"), "/EmitterCuts.spv"))),
+    ("TraceClassify", include_bytes!(concat!(env!("OUT_DIR"), "/TraceClassify.spv"))),
+    ("TraceGather", include_bytes!(concat!(env!("OUT_DIR"), "/TraceGather.spv"))),
+    ("TraceProbes", include_bytes!(concat!(env!("OUT_DIR"), "/TraceProbes.spv"))),
+    ("TraceSphere", include_bytes!(concat!(env!("OUT_DIR"), "/TraceSphere.spv"))),
+    ("TraceSpatial", include_bytes!(concat!(env!("OUT_DIR"), "/TraceSpatial.spv"))),
+    ("TraceListed", include_bytes!(concat!(env!("OUT_DIR"), "/TraceListed.spv"))),
+    ("TraceGiSpatial", include_bytes!(concat!(env!("OUT_DIR"), "/TraceGiSpatial.spv"))),
+    ("TraceGatherGi", include_bytes!(concat!(env!("OUT_DIR"), "/TraceGatherGi.spv"))),
 ];
 const P_COPY_VERTICES: usize = 0;
 const P_COPY_INDICES: usize = 1;
@@ -33,8 +43,20 @@ const P_PROBE_RESOLVE: usize = 8;
 const P_SUBMESH_BOUNDS: usize = 9;
 const P_SUBMESH_BOUNDS_CLEAR: usize = 10;
 const P_MAINTAIN: usize = 11;
+const P_EMITTER_WEIGHTS: usize = 12;
+const P_EMITTER_PREFIX: usize = 13;
+const P_EMITTER_CUTS: usize = 14;
+const P_TRACE: usize = 15;
+const TRACE_CLASSIFY: u32 = 0;
+const TRACE_GATHER: u32 = 1;
+const TRACE_PROBES: u32 = 2;
+const TRACE_SPHERE: u32 = 3;
+const TRACE_SPATIAL: u32 = 4;
+const TRACE_LISTED: u32 = 5;
+const TRACE_GI_SPATIAL: u32 = 6;
+const TRACE_GATHER_GI: u32 = 7;
 
-pub const SCRATCH_PER_SLOT: u32 = 4096;
+pub const SCRATCH_PER_SLOT: u32 = 16384;
 pub const HEAP_SIZE: u32 = SCRATCH_DESCRIPTORS + SCRATCH_PER_SLOT * RING as u32;
 pub const SCRATCH_DESCRIPTORS: u32 = 1024 + 4096 * 2;
 pub const HEAP_UPLOAD: u32 = 7;
@@ -61,6 +83,7 @@ pub const CTX_PROBE_RAYS: u32 = 13;
 pub const CTX_RESERVOIRS: u32 = 14;
 pub const CTX_RESERVOIR_SCRATCH: u32 = 16;
 pub const CTX_COMPACT_UAV: u32 = 17;
+pub const CTX_UPDATE_LIST: u32 = 18;
 pub const PROBE_RAYS: u32 = 16;
 pub const PROBE_STRIDE: u64 = 96;
 pub const TIMESTAMPS: u32 = 8;
@@ -76,7 +99,8 @@ const DIRTY_OFFSET: u64 = align(EMITTERS_OFFSET + (MAX_EMITTERS * 16) as u64, 25
 const TLAS_OFFSET: u64 = align(DIRTY_OFFSET + (MAX_DIRTY * 16) as u64, 256);
 const TABLES_OFFSET: u64 = TLAS_OFFSET + (MAX_INSTANCES * 64) as u64;
 const BOUNDS_LIST_OFFSET: u64 = TABLES_OFFSET + MAX_MESHES as u64 * 16 + SUBMESH_CAPACITY * 16;
-const GRID_OFFSET: u64 = align(BOUNDS_LIST_OFFSET + MAX_EMITTERS as u64 * 16, 256);
+const CDF_LIST_OFFSET: u64 = BOUNDS_LIST_OFFSET + MAX_EMITTERS as u64 * 16;
+const GRID_OFFSET: u64 = align(CDF_LIST_OFFSET + MAX_EMITTERS as u64 * 32, 256);
 const SLOT_STRIDE: u64 = align(GRID_OFFSET + GRID_BYTES, 65536);
 const GRID_BUFFERS: usize = 2;
 const _: () = assert!(BOUNDS_CAPACITY as u64 == SUBMESH_CAPACITY);
@@ -109,6 +133,7 @@ pub struct Context {
     pub probe_rays: Buffer,
     pub reservoirs: [Buffer; 2],
     pub reservoir_scratch: Buffer,
+    pub update_list: Buffer,
     pub last_time: f32,
 }
 
@@ -118,9 +143,6 @@ pub struct Renderer {
     pub sets: [vk::DescriptorSet; 2],
     pub pools: [vk::DescriptorPool; 2],
     pub samplers: [vk::Sampler; 3],
-    pub rt: vk::Pipeline,
-    pub sbt: Buffer,
-    pub regions: [vk::StridedDeviceAddressRegionKHR; 4],
     pub compute: Vec<vk::Pipeline>,
     pub cache: Vec<Buffer>,
     pub cache_args: Buffer,
@@ -140,6 +162,8 @@ pub struct Renderer {
     pub bounds_readback: Buffer,
     pub bounds_pending: Option<(u64, usize, usize)>,
     pub bounds_dirty: Option<(usize, usize)>,
+    pub opaque: crate::opaque::Opaque,
+    pub alpha_readback: Buffer,
     pub prepared: u64,
     pub grid_gpu: Vec<Buffer>,
     pub grid_commands: Vec<vk::CommandBuffer>,
@@ -177,7 +201,7 @@ impl Renderer {
             let sampler = |filter: vk::Filter, mip: vk::SamplerMipmapMode, address: vk::SamplerAddressMode, anisotropy: bool| d.create_sampler(&vk::SamplerCreateInfo::default().mag_filter(filter).min_filter(filter).mipmap_mode(mip)
                 .address_mode_u(address).address_mode_v(address).address_mode_w(address).anisotropy_enable(anisotropy).max_anisotropy(8.0).max_lod(1000.0), None).map_err(err("create sampler"));
             let samplers = [sampler(vk::Filter::LINEAR, vk::SamplerMipmapMode::LINEAR, vk::SamplerAddressMode::REPEAT, true)?, sampler(vk::Filter::LINEAR, vk::SamplerMipmapMode::LINEAR, vk::SamplerAddressMode::CLAMP_TO_EDGE, false)?, sampler(vk::Filter::NEAREST, vk::SamplerMipmapMode::NEAREST, vk::SamplerAddressMode::CLAMP_TO_EDGE, false)?];
-            let stages = vk::ShaderStageFlags::COMPUTE | vk::ShaderStageFlags::RAYGEN_KHR | vk::ShaderStageFlags::MISS_KHR | vk::ShaderStageFlags::CLOSEST_HIT_KHR | vk::ShaderStageFlags::ANY_HIT_KHR;
+            let stages = vk::ShaderStageFlags::COMPUTE;
             let s0 = [samplers[0]];
             let s1 = [samplers[1]];
             let s2 = [samplers[2]];
@@ -217,33 +241,6 @@ impl Renderer {
                 compute.push(p);
             }
 
-            let m = module(gpu, TRACE)?;
-            let names = [c"RayGen", c"Miss", c"ClosestHit", c"AnyHit"];
-            let kinds = [vk::ShaderStageFlags::RAYGEN_KHR, vk::ShaderStageFlags::MISS_KHR, vk::ShaderStageFlags::CLOSEST_HIT_KHR, vk::ShaderStageFlags::ANY_HIT_KHR];
-            let rt_stages: Vec<vk::PipelineShaderStageCreateInfo> = (0..4).map(|i| vk::PipelineShaderStageCreateInfo::default().stage(kinds[i]).module(m).name(names[i])).collect();
-            let unused = vk::SHADER_UNUSED_KHR;
-            let groups = [
-                vk::RayTracingShaderGroupCreateInfoKHR::default().ty(vk::RayTracingShaderGroupTypeKHR::GENERAL).general_shader(0).closest_hit_shader(unused).any_hit_shader(unused).intersection_shader(unused),
-                vk::RayTracingShaderGroupCreateInfoKHR::default().ty(vk::RayTracingShaderGroupTypeKHR::GENERAL).general_shader(1).closest_hit_shader(unused).any_hit_shader(unused).intersection_shader(unused),
-                vk::RayTracingShaderGroupCreateInfoKHR::default().ty(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP).general_shader(unused).closest_hit_shader(2).any_hit_shader(3).intersection_shader(unused),
-            ];
-            let info = vk::RayTracingPipelineCreateInfoKHR::default().stages(&rt_stages).groups(&groups).max_pipeline_ray_recursion_depth(1).layout(layout);
-            let rt = gpu.rt.create_ray_tracing_pipelines(vk::DeferredOperationKHR::null(), vk::PipelineCache::null(), &[info], None).map_err(|(_, e)| format!("create ray tracing pipeline: {e}"))?[0];
-            gpu.device.destroy_shader_module(m, None);
-            let handle = gpu.handle_size as u64;
-            let handles = gpu.rt.get_ray_tracing_shader_group_handles(rt, 0, 3, (handle * 3) as usize).map_err(err("get shader handles"))?;
-            let stride = align(handle, gpu.handle_alignment as u64);
-            let base = gpu.group_base_alignment as u64;
-            let sbt = gpu.buffer(base * 4, vk::BufferUsageFlags::SHADER_BINDING_TABLE_KHR, vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT)?;
-            let sbt_base = align(sbt.address, base);
-            let shift = (sbt_base - sbt.address) as usize;
-            for i in 0..3 { std::ptr::copy_nonoverlapping(handles.as_ptr().add(i * handle as usize), sbt.mapped.add(shift + i * base as usize), handle as usize); }
-            let regions = [
-                vk::StridedDeviceAddressRegionKHR { device_address: sbt_base, stride, size: stride },
-                vk::StridedDeviceAddressRegionKHR { device_address: sbt_base + base, stride, size: stride },
-                vk::StridedDeviceAddressRegionKHR { device_address: sbt_base + base * 2, stride, size: stride },
-                vk::StridedDeviceAddressRegionKHR::default(),
-            ];
 
             let commands = gpu.device.allocate_command_buffers(&vk::CommandBufferAllocateInfo::default().command_pool(gpu.command_pool).level(vk::CommandBufferLevel::PRIMARY).command_buffer_count(RING as u32)).map_err(err("allocate command buffers"))?;
             let ring = gpu.buffer(SLOT_STRIDE * RING as u64, vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::UNIFORM_BUFFER | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR, vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT)?;
@@ -269,6 +266,7 @@ impl Renderer {
             heap.buffer(gpu, HEAP_MESHES, scene.mesh_table.buffer, 0, MAX_MESHES as u64 * 16);
             heap.buffer(gpu, HEAP_SUBMESHES, scene.submesh_table.buffer, 0, SUBMESH_CAPACITY * 16);
             heap.buffer(gpu, HEAP_BOUNDS, scene.bounds.buffer, 0, SUBMESH_CAPACITY * 32);
+            heap.buffer(gpu, HEAP_TRIANGLE_CDF, scene.cdf.buffer, 0, CDF_CAPACITY * 4);
             heap.buffer(gpu, HEAP_RING, ring.buffer, 0, SLOT_STRIDE * RING as u64);
             for (i, b) in cache.iter().enumerate() { heap.buffer(gpu, HEAP_CACHE + i as u32, b.buffer, 0, b.size); }
             heap.buffer(gpu, HEAP_CACHE_ARGS, cache_args.buffer, 0, cache_args.size);
@@ -300,10 +298,12 @@ impl Renderer {
             let grid_commands = gpu.device.allocate_command_buffers(&vk::CommandBufferAllocateInfo::default().command_pool(gpu.command_pool).level(vk::CommandBufferLevel::PRIMARY).command_buffer_count(RING as u32)).map_err(err("allocate grid command buffers"))?;
             let host = vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
             let bounds_readback = match gpu.buffer(SUBMESH_CAPACITY * 32, vk::BufferUsageFlags::STORAGE_BUFFER, host | vk::MemoryPropertyFlags::HOST_CACHED) { Ok(b) => b, Err(_) => gpu.buffer(SUBMESH_CAPACITY * 32, vk::BufferUsageFlags::STORAGE_BUFFER, host)? };
+            let alpha_readback = gpu.buffer(crate::opaque::ALPHA_MIN_BYTES, vk::BufferUsageFlags::STORAGE_BUFFER, host)?;
+            heap.buffer(gpu, crate::opaque::HEAP_ALPHA_MIN, scene.alpha_min.buffer, 0, crate::opaque::ALPHA_MIN_BYTES);
             Ok(Renderer {
-                layout, set_layouts, sets: [set0, set1], pools: [pool0, pool1], samplers, rt, sbt, regions, compute, cache, cache_args, blue_noise, queries, timings: [0; 8], commands, ring, slot_fences: [0; RING], eligible: Vec::new(),
+                layout, set_layouts, sets: [set0, set1], pools: [pool0, pool1], samplers, compute, cache, cache_args, blue_noise, queries, timings: [0; 8], commands, ring, slot_fences: [0; RING], eligible: Vec::new(),
                 contexts: (0..MAX_CONTEXTS).map(|_| None).collect(), upload, fence_unity, fence_tracer, scratch: std::cell::Cell::new((SCRATCH_DESCRIPTORS, 0)),
-                grid: LightGrid::new(), bounds_readback, bounds_pending: None, bounds_dirty: None, prepared: 0, grid_gpu, grid_commands,
+                grid: LightGrid::new(), bounds_readback, bounds_pending: None, bounds_dirty: None, prepared: 0, opaque: Default::default(), alpha_readback, grid_gpu, grid_commands,
             })
         }
     }
@@ -312,7 +312,7 @@ impl Renderer {
 
     fn push(&self, gpu: &Gpu, cmd: vk::CommandBuffer, constants: [u32; 8]) {
         let bytes: Vec<u8> = constants.iter().flat_map(|c| c.to_le_bytes()).collect();
-        let stages = vk::ShaderStageFlags::COMPUTE | vk::ShaderStageFlags::RAYGEN_KHR | vk::ShaderStageFlags::MISS_KHR | vk::ShaderStageFlags::CLOSEST_HIT_KHR | vk::ShaderStageFlags::ANY_HIT_KHR;
+        let stages = vk::ShaderStageFlags::COMPUTE;
         unsafe { gpu.device.cmd_push_constants(cmd, self.layout, stages, 0, &bytes); }
     }
 
@@ -320,11 +320,10 @@ impl Renderer {
 
     fn dispatch(&self, gpu: &Gpu, cmd: vk::CommandBuffer, x: u32, y: u32) { unsafe { gpu.device.cmd_dispatch(cmd, x, y, 1); } }
 
-    fn trace(&self, gpu: &Gpu, cmd: vk::CommandBuffer, w: u32, h: u32) {
-        unsafe {
-            gpu.device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::RAY_TRACING_KHR, self.rt);
-            gpu.rt.cmd_trace_rays(cmd, &self.regions[0], &self.regions[1], &self.regions[2], &self.regions[3], w.max(1), h.max(1), 1);
-        }
+    fn trace(&self, gpu: &Gpu, cmd: vk::CommandBuffer, mode: u32, b: u32, w: u32, h: u32) {
+        self.pipeline(gpu, cmd, P_TRACE + mode as usize);
+        self.push(gpu, cmd, [mode, b, w, h, 0, 0, 0, 0]);
+        self.dispatch(gpu, cmd, w.div_ceil(8), h.div_ceil(8));
     }
 
     pub fn prepare(&mut self, gpu: &Gpu, scene: &Scene, slot_ptr: *const Slot) -> Fallible<()> {
@@ -347,6 +346,11 @@ impl Renderer {
         if self.prepared != unsafe { (*slot_ptr).params.frame } { self.prepare(gpu, scene, slot_ptr)?; }
         let params = unsafe { (*slot_ptr).params };
         let context = (params.context as usize).min(MAX_CONTEXTS - 1);
+        if let Some((value, ids)) = self.opaque.pending.take() {
+            if gpu.completed() < value { self.opaque.pending = Some((value, ids)); } else {
+                for (id, serial) in ids { if let Some(t) = scene.textures.get_mut(&id) { if t.serial == serial { t.alpha_min = Some(unsafe { (self.alpha_readback.mapped as *const u32).add(id as usize).read() }.min(255) as f32 / 255.0); } } }
+            }
+        }
         let Some(ctx) = self.contexts[context].as_ref() else { return Err("frame for an unallocated context".into()); };
         let cb = ctx.base;
         let frame = params.frame;
@@ -393,6 +397,7 @@ impl Renderer {
                 if m >= (params.material_count as usize).min(MAX_MATERIALS) { continue; }
                 (mapped.add(MATERIALS_OFFSET as usize + m * 96 + 88) as *mut u32).write_unaligned((src.materials[m].flags & 0xffff) | ((i as u32) << 16));
             }
+            self.opaque.classify(src, (params.material_count as usize).min(MAX_MATERIALS), mapped.add(MATERIALS_OFFSET as usize), |t| scene.textures.get(&t).and_then(|e| e.alpha_min));
         }
         let commands: Vec<Command> = unsafe { (&(*slot_ptr).commands)[..(params.command_count as usize).min(MAX_COMMANDS)].to_vec() };
         let mut tlas_count = 0u32;
@@ -414,7 +419,7 @@ impl Renderer {
             gpu.device.reset_command_buffer(cmd, vk::CommandBufferResetFlags::empty()).map_err(err("reset command buffer"))?;
             gpu.device.begin_command_buffer(cmd, &vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT)).map_err(err("begin command buffer"))?;
             gpu.device.cmd_reset_query_pool(cmd, self.queries, slot as u32 * TIMESTAMPS, TIMESTAMPS);
-            for point in [vk::PipelineBindPoint::COMPUTE, vk::PipelineBindPoint::RAY_TRACING_KHR] {
+            for point in [vk::PipelineBindPoint::COMPUTE] {
                 gpu.device.cmd_bind_descriptor_sets(cmd, point, self.layout, 0, &self.sets, &[base as u32]);
             }
             let external = vk::QUEUE_FAMILY_EXTERNAL;
@@ -426,9 +431,34 @@ impl Renderer {
         let mut indices_written = false;
         let mut pending_error = None;
         let mut bounds_copy = None;
+        let mut alpha_copy = None;
         let fence_hint = gpu.timeline_value + 1;
         for c in &commands {
             if let Err(e) = self.command(gpu, scene, cmd, c, upload_index, &mut vertices_written, &mut indices_written, fence_hint) { pending_error = Some(e); }
+        }
+        let mut cdf_jobs: Vec<[u32; 8]> = Vec::new();
+        let mut cdf_longest = 0u32;
+        if std::env::var_os("BASIS_RT_NO_TRIANGLE_CDF").is_none() {
+            let src = unsafe { &*slot_ptr };
+            let mut budget = CDF_BUDGET;
+            for e in &src.emitters[..(params.emitter_count as usize).min(MAX_EMITTERS)] {
+                if e.instance as usize >= instance_count { continue; }
+                let inst = &src.instances[e.instance as usize];
+                let material = inst.material_base as usize + e.geometry as usize;
+                let Some(m) = scene.meshes.get(&inst.mesh) else { continue; };
+                let Some(s) = m.submeshes.get(e.geometry as usize) else { continue; };
+                let at = m.submesh_offset as usize + e.geometry as usize;
+                let triangles = s.index_count / 3;
+                if !m.committed || at >= scene.submesh_cpu.len() || material >= (params.material_count as usize).min(MAX_MATERIALS) || triangles != e.triangle_count || triangles < CDF_MIN_TRIANGLES || triangles > CDF_MAX_TRIANGLES || triangles > budget { continue; }
+                let known = scene.cdf_ranges.get(&at).copied();
+                if known.is_some_and(|(_, _, built)| frame < built + CDF_REFRESH + (at as u64 & 63)) { continue; }
+                let offset = match known { Some((offset, _, _)) => offset, None => match take(&mut scene.cdf_alloc, triangles as u64 * 2 + 2, 1) { Some(o) => o, None => continue } };
+                scene.cdf_ranges.insert(at, (offset, triangles * 2 + 2, frame));
+                if scene.submesh_cpu[at].cdf != offset as u32 + 1 { scene.submesh_cpu[at].cdf = offset as u32 + 1; scene.tables_dirty = true; }
+                cdf_jobs.push([offset as u32, m.vertex_offset as u32, (m.index_offset + s.index_start as u64) as u32, triangles, material as u32, 0, 0, 0]);
+                cdf_longest = cdf_longest.max(triangles);
+                budget -= triangles;
+            }
         }
         unsafe {
             let mut need_barrier = vertices_written || indices_written;
@@ -467,6 +497,22 @@ impl Renderer {
                 self.dispatch(gpu, cmd, bounds_chunks.max(1), bounds_count);
                 barrier(gpu, cmd);
             }
+            if !cdf_jobs.is_empty() {
+                std::ptr::copy_nonoverlapping(cdf_jobs.as_ptr() as *const u8, mapped.add(CDF_LIST_OFFSET as usize), cdf_jobs.len() * 32);
+                let constants = [(base + CDF_LIST_OFFSET) as u32, cdf_jobs.len() as u32, 0, 0, 0, 0, 0, 0];
+                self.pipeline(gpu, cmd, P_EMITTER_WEIGHTS);
+                self.push(gpu, cmd, constants);
+                self.dispatch(gpu, cmd, cdf_longest.div_ceil(64), cdf_jobs.len() as u32);
+                barrier(gpu, cmd);
+                self.pipeline(gpu, cmd, P_EMITTER_PREFIX);
+                self.push(gpu, cmd, constants);
+                self.dispatch(gpu, cmd, cdf_jobs.len() as u32, 1);
+                barrier(gpu, cmd);
+                self.pipeline(gpu, cmd, P_EMITTER_CUTS);
+                self.push(gpu, cmd, constants);
+                self.dispatch(gpu, cmd, (cdf_longest + 2).div_ceil(64), cdf_jobs.len() as u32);
+                barrier(gpu, cmd);
+            }
             if self.bounds_pending.is_none() {
                 if let Some((first, end)) = self.bounds_dirty.take() {
                     gpu.device.cmd_copy_buffer(cmd, scene.bounds.buffer, self.bounds_readback.buffer, &[vk::BufferCopy { src_offset: first as u64 * 32, dst_offset: first as u64 * 32, size: (end - first) as u64 * 32 }]);
@@ -476,6 +522,13 @@ impl Renderer {
                     bounds_copy = Some((first, end));
                 }
             }
+            if self.opaque.pending.is_none() && !scene.alpha_wanted.is_empty() {
+                barrier(gpu, cmd);
+                gpu.device.cmd_copy_buffer(cmd, scene.alpha_min.buffer, self.alpha_readback.buffer, &[vk::BufferCopy { src_offset: 0, dst_offset: 0, size: crate::opaque::ALPHA_MIN_BYTES }]);
+                let host = [vk::MemoryBarrier2::default().src_stage_mask(vk::PipelineStageFlags2::ALL_TRANSFER).src_access_mask(vk::AccessFlags2::TRANSFER_WRITE).dst_stage_mask(vk::PipelineStageFlags2::HOST).dst_access_mask(vk::AccessFlags2::HOST_READ)];
+                gpu.device.cmd_pipeline_barrier2(cmd, &vk::DependencyInfo::default().memory_barriers(&host));
+                alpha_copy = Some(std::mem::take(&mut scene.alpha_wanted));
+            }
         }
         scene.build(gpu, cmd, fence_hint)?;
         unsafe {
@@ -483,8 +536,8 @@ impl Renderer {
             for &i in &eligible {
                 let inst = &(*slot_ptr).instances[i as usize];
                 let Some(m) = scene.meshes.get(&inst.mesh) else { continue; };
-                if m.blas_address == 0 { continue; }
-                descs.add(tlas_count as usize).write(InstanceDesc { transform: inst.transform, index_mask: (i & 0x00ff_ffff) | ((inst.mask & 0xff) << 24), sbt_flags: (vk::GeometryInstanceFlagsKHR::TRIANGLE_FACING_CULL_DISABLE.as_raw()) << 24, reference: m.blas_address });
+                if m.blas_address == 0 || inst.transform.iter().any(|v| !v.is_finite()) { continue; }
+                descs.add(tlas_count as usize).write(InstanceDesc { transform: inst.transform, index_mask: (i & 0x00ff_ffff) | ((inst.mask & 0xff) << 24), sbt_flags: (vk::GeometryInstanceFlagsKHR::TRIANGLE_FACING_CULL_DISABLE.as_raw() | if m.alpha && self.opaque.instance(inst.material_base, m.submeshes.iter().map(|s| s.flags)) { vk::GeometryInstanceFlagsKHR::FORCE_OPAQUE.as_raw() } else { 0 }) << 24, reference: m.blas_address });
                 tlas_count += 1;
             }
         }
@@ -498,15 +551,17 @@ impl Renderer {
         let full = width * views;
         if tlas_count > 0 {
             let (half_width, half_height) = (full.div_ceil(2).max(1), height.div_ceil(2));
-            self.push(gpu, cmd, [0, half_height, 0, 0, 0, 0, 0, 0]);
-            self.trace(gpu, cmd, half_width, half_height + 4096u32.div_ceil(half_width));
+            self.trace(gpu, cmd, TRACE_CLASSIFY, half_height, half_width, half_height);
+            self.trace(gpu, cmd, TRACE_SPHERE, 0, 64, 64);
+            barrier(gpu, cmd);
+            self.trace(gpu, cmd, TRACE_LISTED, half_height, half_width, half_height);
         }
         barrier(gpu, cmd);
         stamp(2);
         let full_scan = params.flags & FLAG_CACHE_RESET != 0 || params.dirty_count > 0;
         let (scan_base, scan_count) = if full_scan { (0, CACHE_SIZE) } else { ((params.frame % CACHE_SLICES) * (CACHE_SIZE / CACHE_SLICES), CACHE_SIZE / CACHE_SLICES) };
         self.pipeline(gpu, cmd, P_MAINTAIN);
-        self.push(gpu, cmd, [scan_base as u32, 0, 0, 0, 0, 0, 0, 0]);
+        self.push(gpu, cmd, [scan_base as u32, height.div_ceil(2), full.div_ceil(2).max(1) + 1, 0, 0, 0, 0, 0]);
         self.dispatch(gpu, cmd, (scan_count / 64) as u32, 1);
         barrier(gpu, cmd);
         self.pipeline(gpu, cmd, P_RESOLVE);
@@ -515,8 +570,7 @@ impl Renderer {
         stamp(3);
         let (tiles_x, tiles_y) = tiles(width, height, views);
         if tlas_count > 0 && params.flags & FLAG_PROBES != 0 {
-            self.push(gpu, cmd, [2, 0, 0, 0, 0, 0, 0, 0]);
-            self.trace(gpu, cmd, tiles_x * PROBE_RAYS, tiles_y);
+            self.trace(gpu, cmd, TRACE_PROBES, 0, tiles_x * PROBE_RAYS, tiles_y);
             barrier(gpu, cmd);
             self.pipeline(gpu, cmd, P_PROBE_RESOLVE);
             self.dispatch(gpu, cmd, tiles_x.div_ceil(8), tiles_y.div_ceil(8));
@@ -524,11 +578,14 @@ impl Renderer {
         }
         stamp(4);
         if tlas_count > 0 {
-            self.push(gpu, cmd, [1, 0, 0, 0, 0, 0, 0, 0]);
-            self.trace(gpu, cmd, full, height);
+            let restir = params.flags & FLAG_RESTIR_GI != 0;
+            self.trace(gpu, cmd, if restir { TRACE_GATHER_GI } else { TRACE_GATHER }, 0, full, height);
             barrier(gpu, cmd);
-            self.push(gpu, cmd, [4, 0, 0, 0, 0, 0, 0, 0]);
-            self.trace(gpu, cmd, full, height);
+            self.trace(gpu, cmd, TRACE_SPATIAL, 0, full, height);
+            if restir {
+                barrier(gpu, cmd);
+                self.trace(gpu, cmd, TRACE_GI_SPATIAL, 0, full, height);
+            }
         }
         barrier(gpu, cmd);
         stamp(5);
@@ -579,8 +636,9 @@ impl Renderer {
         }
         self.slot_fences[slot] = value;
         if let Some((first, end)) = bounds_copy { self.bounds_pending = Some((value, first, end)); }
+        if let Some(ids) = alpha_copy { self.opaque.pending = Some((value, ids)); }
         if let Some(ctx) = self.contexts[context].as_mut() { ctx.history_index = history_write; ctx.history_valid = true; ctx.last_time = params.time; }
-        if let Some(e) = pending_error { eprintln!("{e}"); }
+        let _ = pending_error;
         Ok(tlas_count)
     }
 
@@ -594,7 +652,7 @@ impl Renderer {
                 OP_MESH_SUBMESH => scene.add_submesh(c.id, c.a, c.b, c.c),
                 OP_MESH_POSITIONS => {
                     let Some(m) = scene.meshes.get(&c.id) else { return Ok(()); };
-                    if c.a + c.b > m.vertex_count { return Err(format!("position upload past mesh {}", c.id)); }
+                    if c.a.checked_add(c.b).is_none_or(|end| end > m.vertex_count) { return Err(format!("position upload past mesh {}", c.id)); }
                     *vertices_written = true;
                     self.pipeline(gpu, cmd, P_COPY_POSITIONS);
                     self.push(gpu, cmd, [c.c, c.b, ((m.vertex_offset + c.a as u64) * 32) as u32, 0, 0, 0, 0, k]);
@@ -604,15 +662,15 @@ impl Renderer {
                 OP_MESH_VERTICES | OP_MESH_INDICES => {
                     let Some(m) = scene.meshes.get(&c.id) else { return Ok(()); };
                     let vertices = c.op == OP_MESH_VERTICES;
-                    if vertices && c.a + c.b > m.vertex_count { return Err(format!("vertex upload past mesh {}", c.id)); }
-                    if !vertices && c.a + c.b > m.index_count { return Err(format!("index upload past mesh {}", c.id)); }
+                    if vertices && c.a.checked_add(c.b).is_none_or(|end| end > m.vertex_count) { return Err(format!("vertex upload past mesh {}", c.id)); }
+                    if !vertices && c.a.checked_add(c.b).is_none_or(|end| end > m.index_count) { return Err(format!("index upload past mesh {}", c.id)); }
                     if vertices { *vertices_written = true; }
                     if !vertices { *indices_written = true; }
                     let (pso, count, groups, dst) = if vertices { (P_COPY_VERTICES, c.b * VERTEX_TEXELS, (c.b * VERTEX_TEXELS).div_ceil(64), (m.vertex_offset + c.a as u64) * 32) } else { (P_COPY_INDICES, c.b, c.b.div_ceil(4).div_ceil(64), (m.index_offset + c.a as u64) * 4) };
                     self.pipeline(gpu, cmd, pso);
-                    self.push(gpu, cmd, [c.c, count, dst as u32, 0, 0, 0, 0, k]);
+                    self.push(gpu, cmd, [c.c, count, dst as u32, if vertices { 0 } else { m.vertex_count }, 0, 0, 0, k]);
                     self.dispatch(gpu, cmd, groups.max(1), 1);
-                    if vertices { scene.invalidate_bounds(c.id); }
+                    if vertices { scene.invalidate_bounds(c.id); } else if let Some(m) = scene.meshes.get_mut(&c.id) { if m.committed { m.refits = REBUILD_INTERVAL; } }
                 }
                 OP_MESH_COMMIT => {
                     if *vertices_written || *indices_written { barrier(gpu, cmd); }
@@ -621,17 +679,25 @@ impl Renderer {
                 OP_MESH_REFIT => { scene.refit_mesh(c.id); scene.invalidate_bounds(c.id); }
                 OP_MESH_RELEASE => scene.release_mesh(c.id, fence),
                 OP_TEXTURE_DEFINE => {
-                    if let Some(view) = scene.define_texture(gpu, c.id, c.a, c.b, c.c, fence)? {
+                    let defined = scene.define_texture(gpu, c.id, c.a, c.b, c.c, fence);
+                    if defined.is_err() && c.id < MAX_TEXTURES { heap.sampled(gpu, HEAP_TEXTURES + c.id, scene.dummy.2); }
+                    if let Some(view) = defined? {
                         heap.sampled(gpu, HEAP_TEXTURES + c.id, view);
                         let t = &scene.textures[&c.id];
                         image_barrier(gpu, cmd, &[(t.image, vk::ImageLayout::UNDEFINED, vk::ImageLayout::GENERAL, vk::QUEUE_FAMILY_IGNORED, vk::QUEUE_FAMILY_IGNORED)]);
                         let range = vk::ImageSubresourceRange { aspect_mask: vk::ImageAspectFlags::COLOR, base_mip_level: 0, level_count: t.mips, base_array_layer: 0, layer_count: 1 };
                         unsafe { gpu.device.cmd_clear_color_image(cmd, t.image, vk::ImageLayout::GENERAL, &vk::ClearColorValue { float32: [0.0; 4] }, &[range]); }
                         barrier(gpu, cmd);
+                        self.pipeline(gpu, cmd, P_TEXTURE_PIXELS);
+                        self.push(gpu, cmd, [0, c.id, 0, 0, 0, 0, 0, k]);
+                        self.dispatch(gpu, cmd, 1, 1);
+                        barrier(gpu, cmd);
                     }
                 }
                 OP_TEXTURE_PIXELS => {
                     let Some(t) = scene.textures.get(&c.id) else { return Ok(()); };
+                    if t.readable || c.a.checked_add(c.b).is_none_or(|end| end > t.height) { return Err(format!("pixel upload past texture {}", c.id)); }
+                    if self.scratch.get().1 + 1 > SCRATCH_PER_SLOT { return Err(format!("too many texture uploads in one frame, texture {} skipped", c.id)); }
                     let index = self.scratch_descriptor();
                     heap.storage(gpu, index, t.mips_views[0]);
                     self.pipeline(gpu, cmd, P_TEXTURE_PIXELS);
@@ -640,6 +706,8 @@ impl Renderer {
                 }
                 OP_TEXTURE_COMMIT => {
                     let Some(t) = scene.textures.get_mut(&c.id) else { return Ok(()); };
+                    if t.readable { return Ok(()); }
+                    if self.scratch.get().1 + t.mips * 2 > SCRATCH_PER_SLOT { return Err(format!("too many texture uploads in one frame, texture {} left without mips", c.id)); }
                     barrier(gpu, cmd);
                     self.pipeline(gpu, cmd, P_DOWNSAMPLE);
                     for mip in 1..t.mips {
@@ -655,6 +723,7 @@ impl Renderer {
                     }
                     barrier(gpu, cmd);
                     t.readable = true;
+                    if !t.hdr { let entry = (c.id, t.serial); scene.alpha_wanted.push(entry); }
                 }
                 OP_TEXTURE_RELEASE => { if scene.release_texture(c.id, fence) { heap.sampled(gpu, HEAP_TEXTURES + c.id, scene.dummy.2); } }
                 _ => {}
@@ -665,18 +734,21 @@ impl Renderer {
     }
 
     pub fn create_context(&mut self, gpu: &mut Gpu, interop: &Interop, link: &os::Link, context: usize, width: u32, height: u32, views: u32) -> Fallible<[u64; 4]> {
+        if width == 0 || height == 0 || width as u64 * views as u64 * 2 > 16384 || height as u64 * 2 > 16384 { return Err(format!("context size {width}x{height}x{views} is out of range")); }
         let full = width * views;
         let base = context_base(context);
         let heap = self.heap();
-        let gbuffer = [interop.image(gpu, link, full * 2, height * 2, SHARED_FORMAT_UINT)?, interop.image(gpu, link, full * 2, height * 2, SHARED_FORMAT_UINT)?];
-        let output = [interop.image(gpu, link, full, height, SHARED_FORMAT_FLOAT)?, interop.image(gpu, link, full, height, SHARED_FORMAT_FLOAT)?];
-        for i in 0..2 { heap.sampled(gpu, base + CTX_GBUFFER + i as u32, gbuffer[i].view); }
-        let mut textures = Vec::new();
+        let mut shared: Vec<SharedImage> = Vec::new();
+        let mut textures: Vec<Texture> = Vec::new();
+        let mut buffers: Vec<Buffer> = Vec::new();
+        let made = (|| -> Fallible<()> {
+        for (w, h, format) in [(full * 2, height * 2, SHARED_FORMAT_UINT), (full * 2, height * 2, SHARED_FORMAT_UINT), (full, height, SHARED_FORMAT_FLOAT), (full, height, SHARED_FORMAT_FLOAT)] { shared.push(interop.image(gpu, link, w, h, format)?); }
+        for i in 0..2 { heap.sampled(gpu, base + CTX_GBUFFER + i as u32, shared[i].view); }
         let mut make = |gpu: &mut Gpu, format: vk::Format, index: u32| -> Fallible<()> {
             let info = vk::ImageCreateInfo::default().image_type(vk::ImageType::TYPE_2D).format(format).extent(vk::Extent3D { width: full.max(1), height: height.max(1), depth: 1 }).mip_levels(1).array_layers(1).samples(vk::SampleCountFlags::TYPE_1).tiling(vk::ImageTiling::OPTIMAL)
                 .usage(vk::ImageUsageFlags::STORAGE | vk::ImageUsageFlags::TRANSFER_SRC | vk::ImageUsageFlags::TRANSFER_DST);
             let (image, allocation) = gpu.image(&info)?;
-            let view = gpu.view(image, format, 0, 1, vk::ImageUsageFlags::STORAGE)?;
+            let view = match gpu.view(image, format, 0, 1, vk::ImageUsageFlags::STORAGE) { Ok(v) => v, Err(e) => { unsafe { gpu.device.destroy_image(image, None); } gpu.free(allocation); return Err(e); } };
             heap.storage(gpu, index, view);
             textures.push(Texture { image, allocation, view });
             Ok(())
@@ -691,29 +763,39 @@ impl Renderer {
         make(gpu, vk::Format::R16G16B16A16_UINT, base + CTX_COMPACT_UAV)?;
         let (tiles_x, tiles_y) = tiles(width, height, views);
         let probe_bytes = ((tiles_x * tiles_y) as u64 * PROBE_STRIDE).max(256);
-        let probes = [gpu.buffer(probe_bytes, vk::BufferUsageFlags::STORAGE_BUFFER, vk::MemoryPropertyFlags::DEVICE_LOCAL)?, gpu.buffer(probe_bytes, vk::BufferUsageFlags::STORAGE_BUFFER, vk::MemoryPropertyFlags::DEVICE_LOCAL)?];
-        for k in 0..2 { heap.buffer(gpu, base + CTX_PROBES + k as u32, probes[k].buffer, 0, probe_bytes); }
         let ray_bytes = ((tiles_x * tiles_y * PROBE_RAYS) as u64 * 64).max(256);
-        let probe_rays = gpu.buffer(ray_bytes, vk::BufferUsageFlags::STORAGE_BUFFER, vk::MemoryPropertyFlags::DEVICE_LOCAL)?;
-        heap.buffer(gpu, base + CTX_PROBE_RAYS, probe_rays.buffer, 0, ray_bytes);
-        let reservoir_bytes = (full as u64 * height as u64 * 32).max(256);
-        let reservoirs = [gpu.buffer(reservoir_bytes, vk::BufferUsageFlags::STORAGE_BUFFER, vk::MemoryPropertyFlags::DEVICE_LOCAL)?, gpu.buffer(reservoir_bytes, vk::BufferUsageFlags::STORAGE_BUFFER, vk::MemoryPropertyFlags::DEVICE_LOCAL)?];
-        for k in 0..2 { heap.buffer(gpu, base + CTX_RESERVOIRS + k as u32, reservoirs[k].buffer, 0, reservoir_bytes); }
-        let scratch_bytes = (full as u64 * height as u64 * 64).max(256);
-        let reservoir_scratch = gpu.buffer(scratch_bytes, vk::BufferUsageFlags::STORAGE_BUFFER, vk::MemoryPropertyFlags::DEVICE_LOCAL)?;
-        heap.buffer(gpu, base + CTX_RESERVOIR_SCRATCH, reservoir_scratch.buffer, 0, scratch_bytes);
+        let reservoir_bytes = (full as u64 * height as u64 * 56).max(256);
+        let scratch_bytes = (full as u64 * height as u64 * 80).max(256);
+        let list_bytes = (full.div_ceil(2) as u64 + 1) * height.div_ceil(2) as u64 * 4;
+        for (bytes, index) in [(probe_bytes, CTX_PROBES), (probe_bytes, CTX_PROBES + 1), (ray_bytes, CTX_PROBE_RAYS), (reservoir_bytes, CTX_RESERVOIRS), (reservoir_bytes, CTX_RESERVOIRS + 1), (scratch_bytes, CTX_RESERVOIR_SCRATCH), (list_bytes, CTX_UPDATE_LIST)] {
+            let b = gpu.buffer(bytes, vk::BufferUsageFlags::STORAGE_BUFFER, vk::MemoryPropertyFlags::DEVICE_LOCAL)?;
+            heap.buffer(gpu, base + index, b.buffer, 0, bytes);
+            buffers.push(b);
+        }
         let cmd = gpu.begin()?;
         let mut layouts: Vec<(vk::Image, vk::ImageLayout, vk::ImageLayout, u32, u32)> = textures.iter().map(|t| (t.image, vk::ImageLayout::UNDEFINED, vk::ImageLayout::GENERAL, vk::QUEUE_FAMILY_IGNORED, vk::QUEUE_FAMILY_IGNORED)).collect();
-        for s in gbuffer.iter().chain(output.iter()) { layouts.push((s.image, vk::ImageLayout::UNDEFINED, vk::ImageLayout::GENERAL, vk::QUEUE_FAMILY_IGNORED, vk::QUEUE_FAMILY_IGNORED)); }
+        for s in shared.iter() { layouts.push((s.image, vk::ImageLayout::UNDEFINED, vk::ImageLayout::GENERAL, vk::QUEUE_FAMILY_IGNORED, vk::QUEUE_FAMILY_IGNORED)); }
         image_barrier(gpu, cmd, &layouts);
         unsafe {
             let range = vk::ImageSubresourceRange { aspect_mask: vk::ImageAspectFlags::COLOR, base_mip_level: 0, level_count: 1, base_array_layer: 0, layer_count: 1 };
             for t in &textures { gpu.device.cmd_clear_color_image(cmd, t.image, vk::ImageLayout::GENERAL, &vk::ClearColorValue { float32: [0.0; 4] }, &[range]); }
-            for b in probes.iter().chain(std::iter::once(&probe_rays)).chain(reservoirs.iter()).chain(std::iter::once(&reservoir_scratch)) { gpu.device.cmd_fill_buffer(cmd, b.buffer, 0, vk::WHOLE_SIZE, 0); }
+            for b in buffers.iter() { gpu.device.cmd_fill_buffer(cmd, b.buffer, 0, vk::WHOLE_SIZE, 0); }
         }
-        gpu.finish_now(cmd)?;
+        gpu.finish_now(cmd)
+        })();
+        if let Err(e) = made {
+            let _ = gpu.flush();
+            for s in shared { link.close_shared(s.remote); Interop::destroy_image(gpu, s); }
+            for t in textures { unsafe { gpu.device.destroy_image_view(t.view, None); gpu.device.destroy_image(t.image, None); } gpu.free(t.allocation); }
+            for b in buffers { gpu.destroy_buffer(b); }
+            return Err(e);
+        }
+        let mut s = shared.into_iter();
+        let (gbuffer, output) = ([s.next().unwrap(), s.next().unwrap()], [s.next().unwrap(), s.next().unwrap()]);
+        let mut b = buffers.into_iter();
+        let (probes, probe_rays, reservoirs, reservoir_scratch, update_list) = ([b.next().unwrap(), b.next().unwrap()], b.next().unwrap(), [b.next().unwrap(), b.next().unwrap()], b.next().unwrap(), b.next().unwrap());
         let handles = [gbuffer[0].remote, gbuffer[1].remote, output[0].remote, output[1].remote];
-        self.contexts[context] = Some(Context { gbuffer, output, textures, width, height, views, base, history_index: 0, history_valid: false, probes, probe_rays, reservoirs, reservoir_scratch, last_time: 0.0 });
+        self.contexts[context] = Some(Context { gbuffer, output, textures, width, height, views, base, history_index: 0, history_valid: false, probes, probe_rays, reservoirs, reservoir_scratch, update_list, last_time: 0.0 });
         Ok(handles)
     }
 
@@ -721,6 +803,6 @@ impl Renderer {
         let Some(ctx) = self.contexts[context].take() else { return; };
         for s in ctx.gbuffer.into_iter().chain(ctx.output) { Interop::destroy_image(gpu, s); }
         for t in ctx.textures { unsafe { gpu.device.destroy_image_view(t.view, None); gpu.device.destroy_image(t.image, None); } gpu.free(t.allocation); }
-        for b in ctx.probes.into_iter().chain(std::iter::once(ctx.probe_rays)).chain(ctx.reservoirs).chain(std::iter::once(ctx.reservoir_scratch)) { gpu.destroy_buffer(b); }
+        for b in ctx.probes.into_iter().chain(std::iter::once(ctx.probe_rays)).chain(ctx.reservoirs).chain(std::iter::once(ctx.reservoir_scratch)).chain(std::iter::once(ctx.update_list)) { gpu.destroy_buffer(b); }
     }
 }

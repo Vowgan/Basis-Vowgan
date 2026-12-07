@@ -3083,6 +3083,14 @@
       "value": "Elbow Reach Easing"
     },
     {
+      "key": "settings.bodyTracking.elbowHintRotationOnly.title",
+      "value": "Elbow Tracker Rotation Only"
+    },
+    {
+      "key": "settings.bodyTracking.elbowHintRotationOnly.title.tooltip",
+      "value": "Place the elbow using only the elbow tracker's rotation, ignoring its position. Off uses the tracker's position and switches to its rotation near full extension."
+    },
+    {
       "key": "settings.bodyTracking.elbowReachSoftness.title.tooltip",
       "value": "How gently the elbow eases into full extension as you reach out. Higher starts easing earlier; the hand stops slightly short of the controller near full reach. 0 = off."
     },
@@ -4671,6 +4679,18 @@
       "value": "Later"
     },
     {
+      "key": "settings.tracker.steamvr.eyeGazePrompt.title",
+      "value": "Turn On Eye Tracking?"
+    },
+    {
+      "key": "settings.tracker.steamvr.eyeGazePrompt.detected",
+      "value": "{0} has eye tracking."
+    },
+    {
+      "key": "settings.tracker.steamvr.eyeGazePrompt.body",
+      "value": "Basis reads it through the newest SteamVR SDK, which is off right now. Turn it on? It applies after a restart. If your controllers or hands stop working afterwards, turn off Use Newest SteamVR SDK in Settings under SteamVR."
+    },
+    {
       "key": "trackerLinking.ignoreHandTracking",
       "value": "Ignore Hand Tracking Devices"
     },
@@ -5197,6 +5217,18 @@
     {
       "key": "network.avatarShare.failed.generic",
       "value": "Sharing this avatar through the server did not work."
+    },
+    {
+      "key": "network.avatarRequest.title",
+      "value": "Share Your Avatar?"
+    },
+    {
+      "key": "network.avatarRequest.body",
+      "value": "{0} could not download your avatar. Share it with them through this server? They receive only the parts their device needs, and only while you are connected. If you say no, they keep seeing a placeholder."
+    },
+    {
+      "key": "network.avatarRequest.someone",
+      "value": "Someone"
     },
     {
       "key": "network.legacyServer.title",
@@ -6963,6 +6995,30 @@
       "value": "Cancel this load. Networked items are removed for everyone; local items stop downloading."
     },
     {
+      "key": "library.instantiated.predownload.downloading",
+      "value": "Downloading {0}%"
+    },
+    {
+      "key": "library.instantiated.predownload.downloadingCounts",
+      "value": "Downloading {0}%, {1} of {2} players ready"
+    },
+    {
+      "key": "library.instantiated.predownload.waiting",
+      "value": "Downloaded, waiting on {0} of {1} players"
+    },
+    {
+      "key": "library.instantiated.predownload.failedWaiting",
+      "value": "Download failed here, waiting on {0} of {1} players"
+    },
+    {
+      "key": "library.instantiated.predownload.cancel.tooltip",
+      "value": "Cancel this for everyone."
+    },
+    {
+      "key": "library.instantiated.predownload.cancel.disabled",
+      "value": "Only an admin or the player who started this can cancel it."
+    },
+    {
       "key": "library.shareable.avatar",
       "value": "Shared Avatar"
     },
@@ -7380,7 +7436,7 @@
     },
     {
       "key": "settings.tab.myavatar",
-      "value": "Avatar Customization"
+      "value": "Avatar Options"
     },
     {
       "key": "settings.tab.downloadsurls",
@@ -7705,6 +7761,38 @@
     {
       "key": "settings.general.language.title",
       "value": "Language"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle",
+      "value": "Chinese / Japanese / Korean Characters"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.tooltip",
+      "value": "Chinese, Japanese and Korean share many characters that are drawn differently in each language, and Hong Kong and Taiwan differ too. This picks which forms to use when the text itself doesn't tell. Auto follows your menu language, then your system language and region. Messages and names that contain kana or Hangul always use Japanese or Korean forms."
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.auto",
+      "value": "Auto"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.ja",
+      "value": "日本語 (Japanese)"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.zhHans",
+      "value": "简体中文 (Simplified Chinese)"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.zhHant",
+      "value": "繁體中文 台灣 (Traditional Chinese, Taiwan)"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.zhHK",
+      "value": "繁體中文 香港 (Traditional Chinese, Hong Kong)"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.ko",
+      "value": "한국어 (Korean)"
     },
     {
       "key": "settings.general.language.description",
@@ -9379,6 +9467,14 @@
       "value": "Extra rays traced for every pixel on an avatar. Avatars move, so the shared lighting cache is a poor fit for them; more rays give them cleaner, more accurate bounce light and cost GPU time only where avatars are on screen."
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "Reuse Bounce Samples (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "Path Traced only. Every pixel traces its own bounce ray and shares what it found with its neighbours and the next frames, instead of reading the shared lighting cache. Corners, contacts and small objects get much more accurate bounce light, at extra GPU cost. Lightmapped surfaces keep their baked light."
+    },
+    {
       "key": "settings.graphics.gi.pathTracerAvatarRays.off",
       "value": "Off"
     },
@@ -10405,6 +10501,54 @@
     {
       "key": "settings.chat.raycast.color",
       "value": "Raycast Line Colour"
+    },
+    {
+      "key": "settings.controls.pointer.title",
+      "value": "Pointer"
+    },
+    {
+      "key": "settings.controls.pointer.description",
+      "value": "How steady the hand pointer is and how its line is drawn."
+    },
+    {
+      "key": "settings.controls.pointer.smoothing",
+      "value": "Pointer Smoothing"
+    },
+    {
+      "key": "settings.controls.pointer.smoothing.tooltip",
+      "value": "Steadies the VR pointer against hand shake. The pointer trails your controller a little and clicks land where the pointer is drawn."
+    },
+    {
+      "key": "settings.controls.pointer.strength",
+      "value": "Smoothing Strength"
+    },
+    {
+      "key": "settings.controls.pointer.strength.tooltip",
+      "value": "How strongly small movements are steadied while your hand is nearly still. Higher is steadier but trails further behind."
+    },
+    {
+      "key": "settings.controls.pointer.release",
+      "value": "Smoothing Release Speed"
+    },
+    {
+      "key": "settings.controls.pointer.release.tooltip",
+      "value": "Turning speed, in degrees per second, at which smoothing lets go entirely. Lower values make fast sweeps follow the controller sooner."
+    },
+    {
+      "key": "settings.controls.pointer.maxLag",
+      "value": "Maximum Pointer Lag"
+    },
+    {
+      "key": "settings.controls.pointer.maxLag.tooltip",
+      "value": "The furthest the smoothed pointer may trail behind where your controller is aiming."
+    },
+    {
+      "key": "settings.controls.pointer.curvedLine",
+      "value": "Curved Pointer Line"
+    },
+    {
+      "key": "settings.controls.pointer.curvedLine.tooltip",
+      "value": "Draws the pointer leaving your hand along its real aim and bending onto the smoothed target. Off draws a straight line to the target."
     },
     {
       "key": "settings.chat.menuStyles.title",
@@ -12339,6 +12483,10 @@
       "value": "OpenXR"
     },
     {
+      "key": "settings.platform.mode.webxr",
+      "value": "WebXR"
+    },
+    {
       "key": "settings.platform.vrFailed.title",
       "value": "VR Runtime Unavailable"
     },
@@ -12357,6 +12505,18 @@
     {
       "key": "settings.platform.vrFailed.steamvr",
       "value": "SteamVR did not finish initializing."
+    },
+    {
+      "key": "settings.platform.vrFailed.webxrUnsupported",
+      "value": "This browser has no WebXR headset available, or it does not support WebXR with WebGPU. Connect a headset, or turn on the WebXR WebGPU binding in the browser flags."
+    },
+    {
+      "key": "settings.platform.vrFailed.webxrDenied",
+      "value": "The browser did not start the VR session. It may have been declined, or the request did not come from a click."
+    },
+    {
+      "key": "settings.platform.vrFailed.webxrDevice",
+      "value": "The browser could not share its graphics device with the headset."
     },
     {
       "key": "settings.platform.vrSubstituted.title",
@@ -14819,6 +14979,42 @@
       "value": "Cancel Download"
     },
     {
+      "key": "notifications.downloads.waitingOn",
+      "value": "Waiting on {0}"
+    },
+    {
+      "key": "notifications.downloads.andMore",
+      "value": "{0} and {1} more"
+    },
+    {
+      "key": "notifications.downloads.startedBy",
+      "value": "Started by {0}"
+    },
+    {
+      "key": "notifications.downloads.readyCount",
+      "value": "{0} of {1} players ready"
+    },
+    {
+      "key": "notifications.downloads.failedFor",
+      "value": "Failed for {0}"
+    },
+    {
+      "key": "notifications.downloads.notResponding",
+      "value": "Not responding: {0}"
+    },
+    {
+      "key": "notifications.downloads.server",
+      "value": "Server"
+    },
+    {
+      "key": "notifications.downloads.unknownPlayer",
+      "value": "Player {0}"
+    },
+    {
+      "key": "notifications.downloads.cancelEveryone",
+      "value": "Cancel for Everyone"
+    },
+    {
       "key": "notifications.downloads.cancelling",
       "value": "Cancelling"
     },
@@ -15385,10 +15581,6 @@
     {
       "key": "settings.cilboxPermissions.unnamed",
       "value": "Unnamed content"
-    },
-    {
-      "key": "settings.cilboxPermissions.more",
-      "value": "+{0} more"
     },
     {
       "key": "settings.cilboxPermissions.cap.openWebPages",
@@ -20277,6 +20469,14 @@
       "value": "Newest First"
     },
     {
+      "key": "library.sort.builtInFirst",
+      "value": "Built-In First"
+    },
+    {
+      "key": "library.sort.serverProvidedFirst",
+      "value": "Server Provided First"
+    },
+    {
       "key": "library.filter.all",
       "value": "All"
     },
@@ -20339,6 +20539,14 @@
     {
       "key": "library.sort.dateNewestToOldest.tooltip",
       "value": "Show the most recently added items first."
+    },
+    {
+      "key": "library.sort.builtInFirst.tooltip",
+      "value": "Show items that ship with the app first."
+    },
+    {
+      "key": "library.sort.serverProvidedFirst.tooltip",
+      "value": "Show items provided by the current server first."
     },
     {
       "key": "library.filter.all.tooltip",
@@ -21729,6 +21937,10 @@
       "value": "OpenXR runtime. Shortcut: F10"
     },
     {
+      "key": "settings.platform.mode.webxr.description",
+      "value": "Immersive VR in the browser through WebXR. Exiting VR from the browser returns to Desktop."
+    },
+    {
       "key": "settings.mediapipe.faceEyes",
       "value": "Face & Eyes"
     },
@@ -22889,6 +23101,14 @@
       "value": "Players can't share an avatar from a file on their computer through this server, and anything they are already sharing stops. Anyone who already loaded it keeps it. Admins are unaffected. Size and memory limits are under Network Protection."
     },
     {
+      "key": "settings.admin.title.lockAvatarShareRequests",
+      "value": "Lock Avatar Share Requests"
+    },
+    {
+      "key": "settings.admin.title.lockAvatarShareRequests.tooltip",
+      "value": "Stop non-admin players from asking someone whose avatar they could not download to share it through the server. The wearer is never asked. Admins are unaffected."
+    },
+    {
       "key": "library.shareable.portal",
       "value": "Shared Portal"
     },
@@ -22979,6 +23199,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "Every player connected right now will be added to the allow list and can keep joining while the server is set to allow list only."
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "Check This Avatar's License"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "This VRM avatar's license says only its author, {0}, may use it as an avatar. Make sure you are allowed to wear it."
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "This VRM avatar's license says only {0} and people they have licensed may use it as an avatar. Make sure you have that permission."
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "Save This VRM Avatar?"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "Copy {0} into your Basis avatar storage? A saved copy stays in your library even if the original file is moved or deleted. Choose No to wear it from where it is."
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "the author"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "Wear It"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "Remove From Avatars"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "This VRM's license does not allow redistributing the file, so it was not shared through the server."
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "One-Handed Mode"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "Puts movement, turning, jumping, the menu and the microphone on a single controller. Thumbstick forward and back moves, left and right turns. The primary button jumps, the secondary button opens the menu and a thumbstick click toggles the microphone. Replaces the hand action bindings while active."
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "Automatic"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "Turns on by itself while only one controller is connected."
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "Off"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "Always use both controllers."
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "Left Hand"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "Run everything from the left controller."
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "Right Hand"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "Run everything from the right controller."
     }
   ]
 }

@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicU32, AtomicU64};
 
 pub const MAGIC: u32 = 0x3154_5242;
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 6;
 pub const RING: usize = 8;
 pub const MAX_CONTEXTS: usize = 6;
 pub const MAX_INSTANCES: usize = 16384;
@@ -48,6 +48,7 @@ pub const CAP_DIRECT: u32 = 16;
 pub const RESERVED_UPLOAD_MARK: usize = 26;
 pub const RESERVED_UPLOAD_LOST: usize = 28;
 pub const RESERVED_UPLOAD_TRACKED: usize = 29;
+pub const RESERVED_HANDLE_CLAIMS: usize = 30;
 pub const OP_MESH_DEFINE: u32 = 1;
 pub const OP_MESH_SUBMESH: u32 = 2;
 pub const OP_MESH_VERTICES: u32 = 3;
@@ -75,6 +76,7 @@ pub const MATERIAL_DOUBLE_SIDED: u32 = 1;
 pub const MATERIAL_UNLIT: u32 = 2;
 pub const MATERIAL_ANIMATED: u32 = 4;
 pub const MATERIAL_EMITTER: u32 = 8;
+pub const MATERIAL_TILE_DISCARD: u32 = 128;
 
 pub const INSTANCE_AVATAR: u32 = 1;
 pub const INSTANCE_NO_SHADOW: u32 = 2;
@@ -95,6 +97,7 @@ pub const FLAG_CACHE_RESET: u32 = 64;
 pub const FLAG_PROBES: u32 = 128;
 pub const FLAG_BAKED_HYBRID: u32 = 256;
 pub const FLAG_MOTION: u32 = 512;
+pub const FLAG_RESTIR_GI: u32 = 1024;
 
 #[repr(C)]
 pub struct Header {
@@ -151,7 +154,7 @@ pub struct ContextHeader {
     pub width: u32,
     pub height: u32,
     pub views: u32,
-    pub pad: u32,
+    pub taken: AtomicU32,
     pub handle_gbuffer: [u64; 2],
     pub handle_output: [u64; 2],
 }
@@ -225,10 +228,10 @@ pub struct Material {
     pub emission_texture: i32,
     pub alpha_mode: u32,
     pub cutoff: f32,
-    pub metallic: f32,
+    pub surface: u32,
     pub emission2: u32,
     pub flags: u32,
-    pub emission_base: f32,
+    pub alpha_op: u32,
 }
 
 #[repr(C)]

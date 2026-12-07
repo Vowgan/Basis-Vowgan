@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "Le changement de SDK SteamVR s'applique après un redémarrage. Redémarrer maintenant ?" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "Redémarrer maintenant" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "Plus tard" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "Activer le suivi oculaire ?" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} dispose du suivi oculaire." },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis le lit via le SDK SteamVR le plus récent, actuellement désactivé. L'activer ? Le changement s'applique après un redémarrage. Si vos manettes ou vos mains ne fonctionnent plus ensuite, désactivez Utiliser le SDK SteamVR le plus récent dans les Paramètres, section SteamVR." },
     { "key": "trackerLinking.ignoreHandTracking", "value": "Ignorer les appareils de suivi des mains" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "Exclut de la calibration corps complet les trackers publiés par un logiciel de suivi des mains (HANDL, HANDR, VRLINKQ), afin qu'ils ne puissent pas se voir attribuer un rôle corporel. Désactivez ceci si l'un de vos vrais trackers corporels rapporte l'un de ces noms." },
     { "key": "trackerLinking.continuousCalibration", "value": "Calibration continue" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "Ce serveur ne partage pas les avatars provenant de fichiers locaux." },
     { "key": "network.avatarShare.failed.tooLarge", "value": "Cet avatar est plus volumineux que ce que ce serveur accepte de partager." },
     { "key": "network.avatarShare.failed.generic", "value": "Le partage de cet avatar via le serveur a échoué." },
+    { "key": "network.avatarRequest.title", "value": "Partager votre avatar ?" },
+    { "key": "network.avatarRequest.body", "value": "{0} n'a pas pu télécharger votre avatar. Le partager avec cette personne via ce serveur ? Elle ne reçoit que les parties dont son appareil a besoin, et seulement tant que vous êtes connecté. Si vous refusez, elle continue de voir un avatar provisoire." },
+    { "key": "network.avatarRequest.someone", "value": "Quelqu'un" },
     { "key": "network.legacyServer.title", "value": "Serveur obsolète" },
     { "key": "network.legacyServer.body", "value": "Ce serveur exécute une version de Basis plus ancienne (protocole réseau v{0}). Vous l'avez rejoint en mode de compatibilité, qui utilise son ancienne méthode de connexion, moins sécurisée. Demandez au propriétaire du serveur de le mettre à jour." },
     { "key": "network.passwordServer.title", "value": "Serveur plus ancien" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "Non chargé — rien n'a été généré." },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "Supprime cet élément. Les éléments en réseau sont supprimés pour tout le monde ; les éléments réglés pour se charger au démarrage arrêtent de se charger." },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "Annule ce chargement. Les objets en réseau sont retirés pour tout le monde ; les objets locaux arrêtent leur téléchargement." },
+    { "key": "library.instantiated.predownload.downloading", "value": "Téléchargement {0} %" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "Téléchargement {0} %, {1} joueurs sur {2} prêts" },
+    { "key": "library.instantiated.predownload.waiting", "value": "Téléchargé, en attente de {0} joueurs sur {1}" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "Échec du téléchargement ici, en attente de {0} joueurs sur {1}" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "Annuler pour tout le monde." },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "Seul un administrateur ou le joueur qui l'a lancé peut l'annuler." },
     { "key": "library.shareable.avatar", "value": "Avatar partagé" },
     { "key": "library.shareable.prop", "value": "Prop partagé" },
     { "key": "library.shareable.world", "value": "Monde partagé" },
@@ -2955,6 +2967,14 @@
       "value": "Trace le rebond à travers une copie en voxels 3D du monde autour de vous, pour que la lumière venant de derrière, des recoins et des objets masqués rebondisse aussi. La passe écran reste par-dessus pour le détail fin."
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "Réutiliser les échantillons de rebond (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "Tracé de chemins uniquement. Chaque pixel trace son propre rayon de rebond et partage ce qu'il a trouvé avec ses voisins et les images suivantes, au lieu de lire le cache d'éclairage partagé. Les coins, les contacts et les petits objets reçoivent une lumière de rebond bien plus précise, au prix d'un coût GPU supplémentaire. Les surfaces avec lightmap gardent leur lumière précalculée."
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "Portée du monde"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "Trier par" },
     { "key": "library.sort.dateOldestToNewest", "value": "Plus anciens d'abord" },
     { "key": "library.sort.dateNewestToOldest", "value": "Plus récents d'abord" },
+    { "key": "library.sort.builtInFirst", "value": "Intégrés d'abord" },
+    { "key": "library.sort.serverProvidedFirst", "value": "Fournis par le serveur d'abord" },
     { "key": "library.filter.all", "value": "Tous" },
     { "key": "library.filterMode", "value": "Filtre" },
     { "key": "library.filter.embedded", "value": "Intégré" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "Trie les éléments par ordre alphabétique de nom." },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "Affiche d'abord les éléments les plus anciens." },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "Affiche d'abord les éléments ajoutés le plus récemment." },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "Affiche d'abord les éléments fournis avec l'application." },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "Affiche d'abord les éléments fournis par le serveur actuel." },
     { "key": "library.filter.all.tooltip", "value": "Affiche tous les éléments." },
     { "key": "library.filter.embedded.tooltip", "value": "Affiche uniquement les éléments intégrés à Basis ou au monde." },
     { "key": "library.filter.local.tooltip", "value": "Affiche uniquement les éléments stockés sur cette machine." },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "Mondes, props et avatars en cours de téléchargement ou de chargement. Sélectionnez-en un pour suivre sa progression ou l'annuler." },
     { "key": "notifications.downloads.empty", "value": "Aucun téléchargement en cours." },
     { "key": "notifications.downloads.cancel", "value": "Annuler le téléchargement" },
+    { "key": "notifications.downloads.waitingOn", "value": "En attente de {0}" },
+    { "key": "notifications.downloads.andMore", "value": "{0} et {1} autres" },
+    { "key": "notifications.downloads.startedBy", "value": "Lancé par {0}" },
+    { "key": "notifications.downloads.readyCount", "value": "{0} joueurs sur {1} prêts" },
+    { "key": "notifications.downloads.failedFor", "value": "Échec pour {0}" },
+    { "key": "notifications.downloads.notResponding", "value": "Ne répondent pas : {0}" },
+    { "key": "notifications.downloads.server", "value": "Serveur" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "Joueur {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "Annuler pour tous" },
     { "key": "notifications.downloads.cancelling", "value": "Annulation" },
     { "key": "notifications.downloads.waiting", "value": "En attente de démarrage" },
     { "key": "notifications.downloads.kind.world", "value": "Monde" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "prop" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "monde" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "Contenu sans nom" },
-    { "key": "settings.cilboxPermissions.more", "value": "+{0} de plus" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "Ouvrir des pages web dans votre navigateur" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "Fermer Basis" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "Contrôler l'application Basis" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "Les mondes et les props ne peuvent pas demander aux joueurs d'ouvrir des pages web dans leur navigateur. Les liens que les joueurs partagent en orbes ne sont pas concernés. Les admins ne sont pas concernés." },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "Verrouiller le partage d'avatars locaux" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "Les joueurs ne peuvent pas partager via ce serveur un avatar provenant d'un fichier sur leur ordinateur, et ce qu'ils partagent déjà s'arrête. Ceux qui l'ont déjà chargé le gardent. Les administrateurs ne sont pas concernés. Les limites de taille et de mémoire se trouvent dans Protection réseau." },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "Bloquer les demandes de partage d'avatar" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "Empêche les joueurs non administrateurs de demander à quelqu'un dont ils n'ont pas pu télécharger l'avatar de le partager via le serveur. La personne qui le porte n'est jamais sollicitée. Les administrateurs ne sont pas concernés." },
     { "key": "library.shareable.portal", "value": "Portail partagé" },
     { "key": "content.share.type.portal", "value": "Portail" },
     { "key": "content.share.portal.go", "value": "Y aller" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "Tous les joueurs connectés en ce moment seront ajoutés à la liste d'autorisation et pourront continuer à rejoindre tant que le serveur n'accepte que cette liste."
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "Vérifiez la licence de cet avatar"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "La licence de cet avatar VRM indique que seul son auteur, {0}, peut l'utiliser comme avatar. Assurez-vous d'avoir le droit de le porter."
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "La licence de cet avatar VRM indique que seuls {0} et les personnes qu'il a autorisées peuvent l'utiliser comme avatar. Assurez-vous d'avoir cette autorisation."
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "Enregistrer cet avatar VRM ?"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "Copier {0} dans votre stockage d'avatars Basis ? Une copie enregistrée reste dans votre bibliothèque même si le fichier d'origine est déplacé ou supprimé. Choisissez Non pour le porter depuis son emplacement actuel."
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "l'auteur"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "Le porter"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "Retirer des avatars"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "La licence de ce VRM n'autorise pas la redistribution du fichier, il n'a donc pas été partagé via le serveur."
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "Mode à une main"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "Place le déplacement, la rotation, le saut, le menu et le microphone sur une seule manette. Le stick vers l'avant et l'arrière vous déplace, vers la gauche et la droite vous fait tourner. Le bouton principal fait sauter, le bouton secondaire ouvre le menu et un clic sur le stick active ou coupe le microphone. Remplace les assignations d'actions des mains tant qu'il est actif."
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "Automatique"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "S'active tout seul tant qu'une seule manette est connectée."
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "Désactivé"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "Toujours utiliser les deux manettes."
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "Main gauche"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "Tout contrôler depuis la manette gauche."
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "Main droite"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "Tout contrôler depuis la manette droite."
     }
   ]
 }

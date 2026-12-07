@@ -1376,6 +1376,9 @@
     { "key": "settings.tracker.steamvr.newestSdk.restart.prompt", "value": "SteamVR SDK का बदलाव रीस्टार्ट के बाद लागू होगा। अभी रीस्टार्ट करें?" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.now", "value": "अभी रीस्टार्ट करें" },
     { "key": "settings.tracker.steamvr.newestSdk.restart.later", "value": "बाद में" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.title", "value": "आई ट्रैकिंग चालू करें?" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.detected", "value": "{0} में आई ट्रैकिंग है।" },
+    { "key": "settings.tracker.steamvr.eyeGazePrompt.body", "value": "Basis इसे नवीनतम SteamVR SDK के ज़रिए पढ़ता है, जो अभी बंद है। चालू करें? यह रीस्टार्ट के बाद लागू होगा। अगर इसके बाद कंट्रोलर या हाथ काम करना बंद कर दें, तो सेटिंग्स में SteamVR के अंतर्गत नवीनतम SteamVR SDK का उपयोग करें बंद कर दें।" },
     { "key": "trackerLinking.ignoreHandTracking", "value": "हैंड ट्रैकिंग डिवाइस नज़रअंदाज़ करें" },
     { "key": "trackerLinking.ignoreHandTracking.tooltip", "value": "हैंड-ट्रैकिंग सॉफ़्टवेयर (HANDL, HANDR, VRLINKQ) द्वारा प्रकाशित ट्रैकर्स को फ़ुल-बॉडी कैलिब्रेशन से बाहर रखें, ताकि उन्हें कोई बॉडी रोल न दिया जा सके। अगर आपका कोई असली बॉडी ट्रैकर इनमें से कोई नाम रिपोर्ट करता है तो इसे बंद करें।" },
     { "key": "trackerLinking.continuousCalibration", "value": "निरंतर कैलिब्रेशन" },
@@ -1504,6 +1507,9 @@
     { "key": "network.avatarShare.failed.disabled", "value": "यह सर्वर स्थानीय फ़ाइलों के अवतार शेयर नहीं करता।" },
     { "key": "network.avatarShare.failed.tooLarge", "value": "यह अवतार इस सर्वर की शेयर सीमा से बड़ा है।" },
     { "key": "network.avatarShare.failed.generic", "value": "सर्वर के ज़रिए यह अवतार शेयर नहीं हो सका।" },
+    { "key": "network.avatarRequest.title", "value": "अपना अवतार शेयर करें?" },
+    { "key": "network.avatarRequest.body", "value": "{0} आपका अवतार डाउनलोड नहीं कर सका। इस सर्वर के ज़रिए उनके साथ शेयर करें? उन्हें केवल वही हिस्से मिलेंगे जो उनके डिवाइस को चाहिए, और केवल तब तक जब तक आप जुड़े हैं। मना करने पर उन्हें प्लेसहोल्डर दिखता रहेगा।" },
+    { "key": "network.avatarRequest.someone", "value": "कोई" },
     { "key": "network.legacyServer.title", "value": "सर्वर पुराना है" },
     { "key": "network.legacyServer.body", "value": "यह सर्वर Basis का एक पुराना वर्शन (नेटवर्क प्रोटोकॉल v{0}) चला रहा है। आपने कम्पैटिबिलिटी मोड में जॉइन किया है, जो इसके पुराने और कम सुरक्षित लॉगिन का उपयोग करता है। सर्वर के मालिक से इसे अपडेट करने के लिए कहें।" },
     { "key": "network.passwordServer.title", "value": "पुराना सर्वर" },
@@ -2448,6 +2454,12 @@
     { "key": "library.instantiated.failed.description", "value": "लोड नहीं हुआ — कुछ भी स्पॉन नहीं हुआ।" },
     { "key": "library.instantiated.failed.remove.tooltip", "value": "इस आइटम को हटाएँ। नेटवर्क्ड आइटम सबके लिए हटा दिए जाते हैं; स्टार्टअप पर लोड होने के लिए सेट आइटम लोड होना बंद कर देते हैं।" },
     { "key": "library.instantiated.pending.cancel.tooltip", "value": "इस लोडिंग को रद्द करता है। नेटवर्क किए गए आइटम सभी के लिए हटा दिए जाते हैं; लोकल आइटम डाउनलोड होना बंद कर देते हैं।" },
+    { "key": "library.instantiated.predownload.downloading", "value": "डाउनलोड हो रहा है {0}%" },
+    { "key": "library.instantiated.predownload.downloadingCounts", "value": "डाउनलोड हो रहा है {0}%, {2} में से {1} खिलाड़ी तैयार" },
+    { "key": "library.instantiated.predownload.waiting", "value": "डाउनलोड हो गया, {1} में से {0} खिलाड़ियों का इंतज़ार" },
+    { "key": "library.instantiated.predownload.failedWaiting", "value": "यहाँ डाउनलोड विफल रहा, {1} में से {0} खिलाड़ियों का इंतज़ार" },
+    { "key": "library.instantiated.predownload.cancel.tooltip", "value": "सभी के लिए रद्द करें।" },
+    { "key": "library.instantiated.predownload.cancel.disabled", "value": "इसे केवल एडमिन या इसे शुरू करने वाला खिलाड़ी ही रद्द कर सकता है।" },
     { "key": "library.shareable.avatar", "value": "साझा अवतार" },
     { "key": "library.shareable.prop", "value": "साझा प्रॉप" },
     { "key": "library.shareable.world", "value": "साझा वर्ल्ड" },
@@ -2955,6 +2967,14 @@
       "value": "आपके आसपास की दुनिया की 3D वॉक्सेल कॉपी से बाउंस ट्रेस करता है, ताकि पीछे से, कोनों के पार से और छिपी चीज़ों से आने वाली रोशनी भी बाउंस हो। बारीक विवरण के लिए स्क्रीन पास ऊपर बना रहता है।"
     },
     {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "बाउंस सैंपल दोबारा उपयोग करें (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "केवल पाथ ट्रेसिंग। साझा लाइटिंग कैश पढ़ने के बजाय हर पिक्सेल अपनी बाउंस किरण ट्रेस करता है और जो मिला उसे पड़ोसी पिक्सेलों और अगले फ़्रेमों के साथ साझा करता है। कोनों, संपर्क स्थानों और छोटी वस्तुओं को कहीं अधिक सटीक बाउंस रोशनी मिलती है, अतिरिक्त GPU लागत पर। लाइटमैप वाली सतहें अपनी बेक की गई रोशनी रखती हैं।"
+    },
+    {
       "key": "settings.graphics.gi.worldLevels",
       "value": "वर्ल्ड रेंज"
     },
@@ -3341,6 +3361,8 @@
     { "key": "library.sortMode", "value": "इसके अनुसार क्रमित करें" },
     { "key": "library.sort.dateOldestToNewest", "value": "सबसे पुराना पहले" },
     { "key": "library.sort.dateNewestToOldest", "value": "सबसे नया पहले" },
+    { "key": "library.sort.builtInFirst", "value": "बिल्ट-इन पहले" },
+    { "key": "library.sort.serverProvidedFirst", "value": "सर्वर द्वारा दिए गए पहले" },
     { "key": "library.filter.all", "value": "सभी" },
     { "key": "library.filterMode", "value": "फ़िल्टर" },
     { "key": "library.filter.embedded", "value": "एम्बेडेड" },
@@ -3357,6 +3379,8 @@
     { "key": "library.sort.name.tooltip", "value": "आइटम को नाम के अनुसार वर्णानुक्रम में लगाएँ।" },
     { "key": "library.sort.dateOldestToNewest.tooltip", "value": "सबसे पुराने आइटम पहले दिखाएँ।" },
     { "key": "library.sort.dateNewestToOldest.tooltip", "value": "सबसे हाल में जोड़े गए आइटम पहले दिखाएँ।" },
+    { "key": "library.sort.builtInFirst.tooltip", "value": "ऐप के साथ आने वाले आइटम पहले दिखाएँ।" },
+    { "key": "library.sort.serverProvidedFirst.tooltip", "value": "मौजूदा सर्वर द्वारा दिए गए आइटम पहले दिखाएँ।" },
     { "key": "library.filter.all.tooltip", "value": "हर आइटम दिखाएँ।" },
     { "key": "library.filter.embedded.tooltip", "value": "केवल Basis या दुनिया के साथ बंडल किए गए आइटम दिखाएँ।" },
     { "key": "library.filter.local.tooltip", "value": "केवल इस मशीन पर स्टोर किए गए आइटम दिखाएँ।" },
@@ -4386,6 +4410,15 @@
     { "key": "notifications.downloads.description", "value": "वर्ल्ड, प्रॉप और अवतार जो अभी डाउनलोड या लोड हो रहे हैं। प्रगति देखने या रद्द करने के लिए एक चुनें।" },
     { "key": "notifications.downloads.empty", "value": "अभी कुछ भी डाउनलोड नहीं हो रहा है।" },
     { "key": "notifications.downloads.cancel", "value": "डाउनलोड रद्द करें" },
+    { "key": "notifications.downloads.waitingOn", "value": "{0} का इंतज़ार" },
+    { "key": "notifications.downloads.andMore", "value": "{0} और {1} अन्य" },
+    { "key": "notifications.downloads.startedBy", "value": "{0} ने शुरू किया" },
+    { "key": "notifications.downloads.readyCount", "value": "{1} में से {0} खिलाड़ी तैयार" },
+    { "key": "notifications.downloads.failedFor", "value": "{0} के लिए विफल" },
+    { "key": "notifications.downloads.notResponding", "value": "जवाब नहीं दे रहे: {0}" },
+    { "key": "notifications.downloads.server", "value": "सर्वर" },
+    { "key": "notifications.downloads.unknownPlayer", "value": "खिलाड़ी {0}" },
+    { "key": "notifications.downloads.cancelEveryone", "value": "सभी के लिए रद्द करें" },
     { "key": "notifications.downloads.cancelling", "value": "रद्द किया जा रहा है" },
     { "key": "notifications.downloads.waiting", "value": "शुरू होने की प्रतीक्षा में" },
     { "key": "notifications.downloads.kind.world", "value": "वर्ल्ड" },
@@ -4535,7 +4568,6 @@
     { "key": "settings.cilboxPermissions.kind.prop", "value": "प्रॉप" },
     { "key": "settings.cilboxPermissions.kind.world", "value": "वर्ल्ड" },
     { "key": "settings.cilboxPermissions.unnamed", "value": "बिना नाम की सामग्री" },
-    { "key": "settings.cilboxPermissions.more", "value": "+{0} और" },
     { "key": "settings.cilboxPermissions.cap.openWebPages", "value": "आपके ब्राउज़र में वेब पेज खोलना" },
     { "key": "settings.cilboxPermissions.cap.quit", "value": "Basis बंद करना" },
     { "key": "settings.cilboxPermissions.cap.appControl", "value": "Basis ऐप को नियंत्रित करना" },
@@ -5851,6 +5883,8 @@
     { "key": "settings.admin.title.lockExternalLinks.tooltip", "value": "वर्ल्ड और प्रॉप खिलाड़ियों से उनके ब्राउज़र में वेब पेज खोलने के लिए नहीं कह सकते। खिलाड़ियों द्वारा ऑर्ब के रूप में साझा किए गए लिंक प्रभावित नहीं होते। एडमिन प्रभावित नहीं होते।" },
     { "key": "settings.admin.title.lockAvatarHosting", "value": "स्थानीय अवतार शेयरिंग लॉक करें" },
     { "key": "settings.admin.title.lockAvatarHosting.tooltip", "value": "खिलाड़ी अपने कंप्यूटर की फ़ाइल वाला अवतार इस सर्वर के ज़रिए शेयर नहीं कर सकते, और जो पहले से शेयर हो रहा है वह रुक जाता है। जिन्होंने इसे पहले ही लोड कर लिया है उनके पास रहता है। एडमिन प्रभावित नहीं होते। आकार और मेमोरी सीमाएँ नेटवर्क सुरक्षा में हैं।" },
+    { "key": "settings.admin.title.lockAvatarShareRequests", "value": "अवतार साझा करने के अनुरोध लॉक करें" },
+    { "key": "settings.admin.title.lockAvatarShareRequests.tooltip", "value": "गैर-एडमिन खिलाड़ियों को उस व्यक्ति से सर्वर के ज़रिए अवतार साझा करने के लिए कहने से रोकता है जिसका अवतार वे डाउनलोड नहीं कर पाए। पहनने वाले से कभी नहीं पूछा जाता। एडमिन पर कोई असर नहीं पड़ता।" },
     { "key": "library.shareable.portal", "value": "साझा पोर्टल" },
     { "key": "content.share.type.portal", "value": "पोर्टल" },
     { "key": "content.share.portal.go", "value": "जाएँ" },
@@ -5897,6 +5931,82 @@
     {
       "key": "settings.admin.confirm.addEveryoneToAllowList.body",
       "value": "अभी जुड़ा हर खिलाड़ी अनुमति सूची में जोड़ दिया जाएगा और जब तक सर्वर केवल अनुमति सूची पर है, वह शामिल होता रह सकेगा।"
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "इस अवतार का लाइसेंस जाँचें"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "इस VRM अवतार के लाइसेंस के अनुसार केवल इसके लेखक, {0}, इसे अवतार के रूप में उपयोग कर सकते हैं। सुनिश्चित करें कि आपको इसे पहनने की अनुमति है।"
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "इस VRM अवतार के लाइसेंस के अनुसार केवल {0} और जिन्हें उन्होंने लाइसेंस दिया है, वे ही इसे अवतार के रूप में उपयोग कर सकते हैं। सुनिश्चित करें कि आपके पास यह अनुमति है।"
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "यह VRM अवतार सहेजें?"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "क्या {0} को अपने Basis अवतार स्टोरेज में कॉपी करें? मूल फ़ाइल हटाए या मिटाए जाने पर भी सहेजी गई कॉपी आपकी लाइब्रेरी में बनी रहेगी। जहाँ है वहीं से पहनने के लिए नहीं चुनें।"
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "लेखक"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "पहनें"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "अवतारों से हटाएँ"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "इस VRM का लाइसेंस फ़ाइल को दोबारा वितरित करने की अनुमति नहीं देता, इसलिए इसे सर्वर के माध्यम से साझा नहीं किया गया।"
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "एक-हाथ मोड"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "चलना, मुड़ना, कूदना, मेनू और माइक्रोफ़ोन एक ही कंट्रोलर पर रखता है। थंबस्टिक आगे और पीछे करने से आप चलते हैं, बाएँ और दाएँ करने से मुड़ते हैं। प्राइमरी बटन से कूदते हैं, सेकेंडरी बटन मेनू खोलता है और थंबस्टिक क्लिक माइक्रोफ़ोन टॉगल करता है। सक्रिय रहने पर यह हाथों की एक्शन बाइंडिंग की जगह लेता है।"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "स्वचालित"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "जब तक केवल एक कंट्रोलर जुड़ा हो, अपने आप चालू हो जाता है।"
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "बंद"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "हमेशा दोनों कंट्रोलर इस्तेमाल करें।"
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "बायाँ हाथ"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "सब कुछ बाएँ कंट्रोलर से चलाएँ।"
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "दायाँ हाथ"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "सब कुछ दाएँ कंट्रोलर से चलाएँ।"
     }
   ]
 }

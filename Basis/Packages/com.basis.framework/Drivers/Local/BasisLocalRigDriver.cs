@@ -221,6 +221,7 @@ namespace Basis.Scripts.Drivers
                 AppliedBodyFit = BasisBodyFitResult.Identity;
                 BasisBodyFitNetworking.UpdateLocalFit(in AppliedBodyFit);
                 BasisLocalPlayer.Instance?.BasisLocalFootDriver?.RefreshBodyFitScale();
+                RecomputeBindTpose();
                 return;
             }
             var measurements = new BasisBodyFitMeasurements
@@ -238,6 +239,7 @@ namespace Basis.Scripts.Drivers
 
             PoseSkeleton.WriteFittedLocalPositions();
             BasisLocalPlayer.Instance?.BasisLocalFootDriver?.RefreshBodyFitScale();
+            RecomputeBindTpose();
             if (fit.HasArmFit)
             {
                 BasisDebug.Log($"Body fit: arms scaled {fit.ArmScale:F4}", BasisDebug.LogTag.IK);
@@ -245,6 +247,26 @@ namespace Basis.Scripts.Drivers
             else
             {
                 BasisDebug.Log($"Body fit: arms not fitted - {BasisBodyFitCore.Describe(fit.ArmStatus)}", BasisDebug.LogTag.IK);
+            }
+        }
+        public void RecomputeBindTpose()
+        {
+            BasisLocalPlayer player = BasisLocalPlayer.Instance;
+            BasisLocalAvatarDriver avatar = player != null ? player.LocalAvatarDriver : null;
+            if (avatar == null || avatar.StoredRolesTransforms == null || player.LocalBoneDriver == null || !PoseSkeleton.IsCreated)
+            {
+                return;
+            }
+
+            Vector3 sole = new Vector3(0f, avatar.TposeSoleOffsetScaled(), 0f);
+            foreach (KeyValuePair<BasisBoneTrackedRole, Transform> pair in avatar.StoredRolesTransforms)
+            {
+                if (pair.Value != null
+                    && player.LocalBoneDriver.FindBone(out BasisLocalBoneControl control, pair.Key)
+                    && TryGetFittedTposeLocalScaled(pair.Value, out Vector3 position))
+                {
+                    control.BindTposeScaled = position - sole;
+                }
             }
         }
         public static BasisBodyFitResult AppliedBodyFit = BasisBodyFitResult.Identity;
@@ -695,6 +717,8 @@ namespace Basis.Scripts.Drivers
             data.protectElbow = Basis.BasisUI.BasisSettingsDefaults.FBIKProtectElbow.RawValue;
 
             data.collideTrackedElbow = Basis.BasisUI.BasisSettingsDefaults.FBIKCollideTrackedElbow.RawValue;
+            data.elbowHintRotationOnly = Basis.BasisUI.BasisSettingsDefaults.FBIKElbowHintRotationOnly.RawValue;
+            data.lockHips = Basis.BasisUI.BasisSettingsDefaults.FBIKLockHips.RawValue;
 
             data.shoulderSolveEnabled = Basis.BasisUI.BasisSettingsDefaults.FBIKShoulderSolveEnabled.RawValue;
 
@@ -1197,6 +1221,7 @@ namespace Basis.Scripts.Drivers
                 quaternion* rOut = (quaternion*)rotOutputs.GetUnsafeReadOnlyPtr();
                 Vector3 hipsPos = pOut[sHips];
                 hipsPos -= framePlayerUpDirection * localPlayer.LocalCharacterDriver.landingCrouchEffect;
+                ApplyHipsOverrideToTargets(in data, ref hipsPos, ref frameHipsRotation);
                 data.targetPositionHips = hipsPos;
                 data.targetRotationHips = frameHipsRotation;
                 data.targetPositionHead = pOut[sHead];
@@ -1221,6 +1246,24 @@ namespace Basis.Scripts.Drivers
                 data.targetRotationChest = chestRot;
             }
             BasisLocalPlayerMarkers.IKDestBuildIKTargets.End();
+        }
+        static void ApplyHipsOverrideToTargets(in BasisEerieMovement data, ref Vector3 position, ref Quaternion rotation)
+        {
+            int s = BasisEerieMovement.Slot((int)HumanBodyBones.Hips);
+            if (s < 0 || s >= data.slotWeights.Length || !data.slotWeights[s] || (data.plan.boundSlots & (1u << s)) == 0 || s >= data.slotPositions.Length || s >= data.slotRotations.Length)
+            {
+                return;
+            }
+            float blend = s < data.slotBlends.Length ? data.slotBlends[s] : 1f;
+            if (!(blend > 0f))
+            {
+                return;
+            }
+            blend = Mathf.Min(blend, 1f);
+            Quaternion offset = s < data.slotOffsets.Length ? data.slotOffsets[s] : Quaternion.identity;
+            Quaternion overrideRotation = data.slotRotations[s] * offset * Quaternion.Inverse(data.offsetRotationHips);
+            position = Vector3.Lerp(position, data.slotPositions[s], blend);
+            rotation = Quaternion.Slerp(rotation, overrideRotation, blend);
         }
         void Step09FillFootTargets()
         {

@@ -517,6 +517,33 @@ public static class JigglePhysics {
 
     public static JiggleTree CreateJiggleTree(JiggleRigData jiggleRig, JiggleTree tree) {
         Profiler.BeginSample("JiggleTreeUtility.CreateJiggleTree");
+        FillBuildScratch(jiggleRig);
+        // Handing the scratch lists over is where the tree's arrays are sized and, on a shape change,
+        // reallocated, so it belongs inside this sample. Ending it first parked that cost as
+        // unmarked time and unattributed garbage in the caller's JiggleRoot.GetJiggleTrees.
+        JiggleTree result;
+        if (tree != null) {
+            tree.Set(tempTransforms, tempPoints, tempParameters, tempColliderTransforms, tempColliders, tempRestLocalPositions, tempRestLocalRotations, tempChildren);
+            result = tree;
+        } else {
+            result = new JiggleTree(tempTransforms, tempPoints, tempParameters, tempColliderTransforms, tempColliders, tempRestLocalPositions, tempRestLocalRotations, tempChildren);
+        }
+        Profiler.EndSample();
+        return result;
+    }
+
+    /// <summary>
+    /// Runs the tree build without making a tree, for the gizmo preview. The lists are shared build
+    /// scratch, valid only until the next build.
+    /// </summary>
+    public static void BuildPreview(JiggleRigData jiggleRig, out IReadOnlyList<Transform> bones, out IReadOnlyList<JiggleSimulatedPoint> points, out IReadOnlyList<JigglePointParameters> parameters) {
+        FillBuildScratch(jiggleRig);
+        bones = tempTransforms;
+        points = tempPoints;
+        parameters = tempParameters;
+    }
+
+    private static void FillBuildScratch(JiggleRigData jiggleRig) {
         tempTransforms.Clear();
         tempPoints.Clear();
         tempChildren.Clear();
@@ -563,19 +590,6 @@ public static class JigglePhysics {
         // Points with no children never reached AddChildToPoint, so size the list for the full set
         // before handing it over.
         EnsureChildCapacity(tempPoints.Count);
-
-        // Handing the scratch lists over is where the tree's arrays are sized and, on a shape change,
-        // reallocated — so it belongs inside this sample. Ending it first parked that cost as
-        // unmarked time and unattributed garbage in the caller's JiggleRoot.GetJiggleTrees.
-        JiggleTree result;
-        if (tree != null) {
-            tree.Set(tempTransforms, tempPoints, tempParameters, tempColliderTransforms, tempColliders, tempRestLocalPositions, tempRestLocalRotations, tempChildren);
-            result = tree;
-        } else {
-            result = new JiggleTree(tempTransforms, tempPoints, tempParameters, tempColliderTransforms, tempColliders, tempRestLocalPositions, tempRestLocalRotations, tempChildren);
-        }
-        Profiler.EndSample();
-        return result;
     }
 
     public static void VisitForLength(Transform t, JiggleRigData rig, Vector3 lastPosition, float currentLength, out float totalLength) {
@@ -613,11 +627,15 @@ public static class JigglePhysics {
             lastJiggleRig = currentJiggleTreeSegment.jiggleRigData;
         }
         if (!lastJiggleRig.GetIsExcluded(t)) {
+            if (!lastJiggleRig.TryGetCache(t, out var cache)) {
+                newIndex = -1;
+                return;
+            }
             var children = BorrowVisitChildList(depth);
             lastJiggleRig.GetValidChildrenInto(t, children);
+            DropUncachedChildren(lastJiggleRig, children);
             var validChildrenCount = children.Count;
             var currentPosition = t.position;
-            var cache = lastJiggleRig.GetCache(t);
             if (Vector3.Distance(currentPosition, lastPosition) < MERGE_DISTANCE) {
                 if (validChildrenCount > 0) {
                     for (int i = 0; i < validChildrenCount; i++) {
@@ -718,6 +736,24 @@ public static class JigglePhysics {
             newIndex = -1;
         }
 
+    }
+
+    /// <summary>
+    /// Drops children the rig's cache has never seen and no nested rig owns. Those were parented onto
+    /// the chain after the cache was built (content clipping a prop to a bone); they are not part of
+    /// the simulation, and visiting them would fail the cache lookup and abort every tree build.
+    /// </summary>
+    private static void DropUncachedChildren(JiggleRigData rig, List<Transform> children) {
+        for (int i = children.Count - 1; i >= 0; i--) {
+            var child = children[i];
+            if (rig.TryGetCache(child, out _)) {
+                continue;
+            }
+            if (Application.isPlaying && GetJiggleTreeSegmentByBone(child, out _)) {
+                continue;
+            }
+            children.RemoveAt(i);
+        }
     }
 
     private static List<Transform> BorrowVisitChildList(int depth) {
